@@ -6,6 +6,10 @@ function card(id: string, rarity = "common", acquired = false): MochiCardRespons
   return { id, rarity, acquired, name: id, imageUrl: "", flavor: "", count: 0, acquiredAt: null };
 }
 
+function seasonal(c: MochiCardResponse, inSeason: boolean) {
+  return { ...c, inSeason };
+}
+
 describe("만나보고 싶은 모찌", () => {
   const apple = card("apple");
   const ramen = card("ramen", "legendary");
@@ -16,17 +20,15 @@ describe("만나보고 싶은 모찌", () => {
   it("지금 뽑을 수 있는 시즌 미획득 카드를 우선 미리보기로 보여준다", () => {
     const candidates = drawableWishCards({
       cards: [tofu, ramen, apple],
-      seasonalCards: [cookie, cocoa],
-      activeSeason: { id: "christmas", label: "크리스마스" },
+      seasonalCards: [seasonal(cookie, true), seasonal(cocoa, true)],
     });
-    expect(featuredWishCards(candidates, null)).toEqual([cocoa, apple, ramen]);
+    expect(featuredWishCards(candidates, null)).toEqual([seasonal(cocoa, true), apple, ramen]);
   });
 
   it("시즌이 지나거나 이미 얻은 카드는 찜 후보에서 제외한다", () => {
     const candidates = drawableWishCards({
       cards: [card("apple", "common", true), tofu],
-      seasonalCards: [cookie, cocoa],
-      activeSeason: null,
+      seasonalCards: [seasonal(cookie, false), seasonal(cocoa, false)],
     });
     expect(featuredWishCards(candidates, cocoa.id)).toEqual([tofu]);
   });

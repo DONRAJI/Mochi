@@ -17,13 +17,10 @@ export function RecordSeedProgress({
   const { wishId } = useCardWish();
   const { data } = useMochiCollection(wishId !== null);
   const wish = wishId && data ? drawableWishCards(data).find((card) => card.id === wishId) : null;
-  const isSeasonal = wish?.rarity === "seasonal";
-  const willDraw = isSeasonal ? "시즌 뽑기" : "뽑기";
-  const drawLink = isSeasonal ? "/collection#seasonal-cards" : "/collection";
   const progressText = progress.canDraw
-    ? `지금 ${willDraw}를 할 수 있어요!`
+    ? "지금 뽑기를 할 수 있어요!"
     : progress.seedsToDraw > 0
-      ? `다음 ${willDraw}까지 씨앗 ${progress.seedsToDraw}개`
+      ? `다음 뽑기까지 씨앗 ${progress.seedsToDraw}개`
       : null;
 
   return (
@@ -46,7 +43,7 @@ export function RecordSeedProgress({
           {progressText && <p className="text-sm text-cocoa-soft">{progressText}</p>}
         </div>
         <Link
-          href={progress.canDraw ? drawLink : "/collection#card-wishes"}
+          href={progress.canDraw ? "/collection" : "/collection#card-wishes"}
           onClick={onNavigate}
           className="inline-flex min-h-8 items-center text-sm font-display text-cocoa underline underline-offset-2"
         >
