@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/mochi_table_widget"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/mochi_table_widget_background"
+    android:orientation="vertical"
+    android:gravity="center_horizontal"
+    android:padding="10dp">
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="@string/mochi_table_widget_title"
+        android:textColor="#6B5B53"
+        android:textSize="14sp"
+        android:textStyle="bold" />
+    <ImageView
+        android:id="@+id/mochi_table_picture"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:contentDescription="@string/mochi_table_widget_title"
+        android:scaleType="fitCenter"
+        android:visibility="gone" />
+    <TextView
+        android:id="@+id/mochi_table_empty"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:gravity="center"
+        android:text="@string/mochi_table_widget_empty"
+        android:textColor="#6B5B53"
+        android:textSize="12sp" />
+</LinearLayout>

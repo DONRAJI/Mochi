@@ -14,6 +14,8 @@ import { DrawRevealModal } from "./DrawRevealModal";
 import { MochiRewardShelf } from "./MochiRewardShelf";
 import { ShareButton } from "./ShareButton";
 import { CardWishPreview } from "./CardWishPreview";
+import { CardSilhouette } from "./CardSilhouette";
+import { MochiTable } from "./MochiTable";
 import { useMochiCollection, useDrawCard } from "../hooks/useCollection";
 import { RARITY_TINT } from "../rarityTint";
 import { FetchError } from "@/lib/fetcher";
@@ -36,10 +38,11 @@ export function MochiCollectionScreen() {
   const seasonDone = seasonalCards.filter((c) => c.inSeason).every((c) => c.acquired);
   const acquired = data?.acquired ?? 0;
   const total = data?.total ?? cards.length;
-  const canDraw = seeds >= cost && !draw.isPending;
+  const canAfford = seeds >= cost;
+  const canDraw = canAfford && !draw.isPending;
   const drawError =
     draw.error instanceof FetchError ? draw.error.message : draw.error && "잠깐 안 됐어요. 다시 해볼까요?";
-  const toNext = cost - (seeds % cost); // 다음 뽑기까지 남은 씨앗
+  const toNext = Math.max(0, cost - seeds);
 
   function onDraw() {
     if (seeds < cost || draw.isPending) return;
@@ -62,10 +65,10 @@ export function MochiCollectionScreen() {
             <div className="flex items-center justify-between text-sm">
               <span className="font-display text-cocoa">🌱 씨앗 {seeds}</span>
               <span className="text-cocoa-faint">
-                {canDraw ? "지금 뽑을 수 있어요!" : `다음 뽑기까지 ${toNext}개`}
+                {canAfford ? "지금 뽑을 수 있어요!" : `다음 뽑기까지 ${toNext}개`}
               </span>
             </div>
-            <Gauge value={canDraw ? cost : seeds % cost} max={cost} tone="mint" />
+            <Gauge value={Math.min(seeds, cost)} max={cost} tone="mint" />
             <Button
               className={cn("w-full", !canDraw && "opacity-60")}
               onClick={onDraw}
@@ -110,6 +113,7 @@ export function MochiCollectionScreen() {
             </Card>
           )}
 
+          <MochiTable cards={[...cards, ...seasonalCards]} />
           <CompleteGauge have={acquired} total={total} />
 
           <div className="grid grid-cols-3 gap-3">
@@ -196,7 +200,7 @@ function CollectionSkeleton() {
   );
 }
 
-/** 카드 한 칸 — 획득=풀컬러 이미지, 미획득=실루엣 ❓ 티저(등급 톤). */
+/** 카드 한 칸 — 이름과 등급색을 유지하고 획득 시 컬러 그림을 공개한다. */
 function MochiCardTile({ card, onClick }: { card: MochiCardResponse; onClick: () => void }) {
   return (
     <div className="flex flex-col items-center gap-1">
@@ -226,11 +230,11 @@ function MochiCardTile({ card, onClick }: { card: MochiCardResponse; onClick: ()
             )}
           </>
         ) : (
-          <span className="text-3xl text-cocoa-faint">❓</span>
+          <CardSilhouette imageUrl={card.imageUrl} className="size-full" />
         )}
       </button>
       <span className="w-full truncate text-center text-[11px] text-cocoa-soft">
-        {card.acquired ? card.name : "???"}
+        {card.name}
       </span>
     </div>
   );

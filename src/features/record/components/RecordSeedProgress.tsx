@@ -1,8 +1,8 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { drawableWishCards } from "@/features/collection/cardWish";
+import { CardSilhouette } from "@/features/collection/components/CardSilhouette";
 import { useMochiCollection } from "@/features/collection/hooks/useCollection";
 import { useCardWish } from "@/features/collection/hooks/useCardWish";
 import type { MealSeedProgress } from "../types";
@@ -26,13 +26,9 @@ export function RecordSeedProgress({
   return (
     <div className="flex w-full items-center gap-2 text-left">
       {wish && (
-        <Image
-          src={wish.imageUrl}
-          alt=""
-          width={64}
-          height={64}
-          className="h-16 w-16 shrink-0 rounded-mochi-sm bg-peach-soft object-contain"
-        />
+        <div className="shrink-0 rounded-mochi-sm bg-peach-soft">
+          <CardSilhouette imageUrl={wish.imageUrl} className="size-16" />
+        </div>
       )}
       <div className="min-w-0 flex-1">
         <div role="status">

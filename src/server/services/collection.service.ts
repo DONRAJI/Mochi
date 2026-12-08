@@ -12,7 +12,7 @@ import {
 import {
   activeCardSeasons,
   inSeasonCardIds,
-  pickSeasonalCard,
+  resolveSeasonalDraw,
 } from "@/features/collection/cardSeason";
 import type {
   MochiCardResponse,
@@ -46,12 +46,13 @@ export async function getMochiCollection(userId: string): Promise<MochiCollectio
     db.collectionEntry.findMany({ where: { userId, type: "mochi" } }),
   ]);
   const owned = new Map(entries.map((e) => [e.refId, e]));
-  const inSeason = inSeasonCardIds();
+  const now = Date.now();
+  const inSeason = inSeasonCardIds(now);
   const regularCards = cards.filter((card) => card.rarity !== "seasonal");
   const seasonalCards = cards.filter((card) => card.rarity === "seasonal");
   const list = regularCards.map((card) => toMochiCard(card, owned.get(card.id) ?? null));
   // 라벨은 DB에 카드가 실제로 있는 시즌만 — 마이그레이션 전이면 시즌 영역이 아예 안 보인다.
-  const labels = activeCardSeasons()
+  const labels = activeCardSeasons(now)
     .filter((s) => s.cardIds.some((id) => seasonalCards.some((card) => card.id === id)))
     .map((s) => s.label);
   return {
@@ -89,29 +90,36 @@ export async function drawMochiCard(userId: string): Promise<DrawResultResponse>
     }
     const user = await tx.user.findUniqueOrThrow({
       where: { id: userId },
-      select: { mochiSeeds: true, drawPity: true },
+      select: { mochiSeeds: true, drawPity: true, seasonDrawKey: true, seasonDrawMisses: true },
     });
 
-    // 시즌 기간엔 시즌 등급이 섞인다(cardSeason.ts) — 총 뽑기 횟수는 모찌 카드 기록의 count 합.
-    const [entries, seasonal] = await Promise.all([
-      tx.collectionEntry.findMany({
-        where: { userId, type: "mochi" },
-        select: { refId: true, count: true },
-      }),
-      tx.mochiCard.findMany({ where: { rarity: "seasonal" }, select: { id: true } }),
-    ]);
-    const seasonalId = pickSeasonalCard({
+    const now = Date.now();
+    const activeIds = [...inSeasonCardIds(now)];
+    const [entries, seasonal] = activeIds.length > 0
+      ? await Promise.all([
+          tx.collectionEntry.findMany({
+            where: { userId, type: "mochi", refId: { in: activeIds } },
+            select: { refId: true },
+          }),
+          tx.mochiCard.findMany({
+            where: { rarity: "seasonal", id: { in: activeIds } },
+            select: { id: true },
+          }),
+        ])
+      : [[], []];
+    const seasonDraw = resolveSeasonalDraw({
+      now,
       owned: new Set(entries.map((e) => e.refId)),
       available: new Set(seasonal.map((c) => c.id)),
-      totalDraws: entries.reduce((sum, e) => sum + e.count, 0),
+      previous: { key: user.seasonDrawKey, misses: user.seasonDrawMisses },
       rand: Math.random(),
       randPick: Math.random(),
     });
 
     let card;
     let pity = user.drawPity; // 시즌 카드는 에픽 보장 카운트를 건드리지 않는다
-    if (seasonalId) {
-      card = await tx.mochiCard.findUnique({ where: { id: seasonalId } });
+    if (seasonDraw.id) {
+      card = await tx.mochiCard.findUnique({ where: { id: seasonDraw.id } });
     } else {
       const rarity = rollRarity(Math.random(), isPityReady(user.drawPity));
       const pool = await tx.mochiCard.findMany({ where: { rarity } });
@@ -145,7 +153,12 @@ export async function drawMochiCard(userId: string): Promise<DrawResultResponse>
     const seedsLeft = user.mochiSeeds + refund; // 이미 차감된 잔액
     await tx.user.update({
       where: { id: userId },
-      data: { mochiSeeds: seedsLeft, drawPity: pity },
+      data: {
+        mochiSeeds: seedsLeft,
+        drawPity: pity,
+        seasonDrawKey: seasonDraw.key,
+        seasonDrawMisses: seasonDraw.misses,
+      },
     });
 
     return {

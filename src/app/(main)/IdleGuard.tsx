@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { logout as apiLogout } from "@/features/auth/api/auth.api";
 import { isIdleExpired, touchActive, clearIdleSession } from "@/features/auth/idleSession";
+import { clearTableWidget } from "@/features/collection/tableWidget";
 
 /**
  * 유휴 세션 자동 로그아웃 가드 — '로그인 유지' 안 한 사용자가 앱을 오래 떠나 있다 돌아오면 재로그인.
@@ -20,6 +21,7 @@ export function IdleGuard() {
         clearIdleSession();
         await apiLogout().catch(() => {}); // 서버 세션·쿠키 폐기
         qc.clear();
+        void clearTableWidget().catch(() => {});
         router.replace("/login");
       } else {
         touchActive(); // 아직 유효 — 활동 시각 갱신

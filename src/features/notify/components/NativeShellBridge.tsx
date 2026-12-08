@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
+import { TABLE_WIDGET_URL } from "@/features/collection/tableWidget";
 import {
   isNativeApp,
   nativePlatform,
@@ -50,7 +51,7 @@ export function NativeShellBridge() {
 
     // 안드로이드 뒤로가기: 갈 곳이 있으면 뒤로, 앱 첫 화면이면 종료.
     // 리스너를 달면 기본 동작을 우리가 가져오므로 두 갈래를 직접 처리해야 한다.
-    void listenNative(app, "backButton", ({ canGoBack }) => {
+    void listenNative<"backButton", { canGoBack: boolean }>(app, "backButton", ({ canGoBack }) => {
       if (canGoBack) router.back();
       else void Promise.resolve(app?.exitApp()).catch(() => {});
     }).then((h) => {
@@ -68,6 +69,20 @@ export function NativeShellBridge() {
       if (disposed) removeHandle(h);
       else handles.push(h);
     });
+
+    function openMochiTable(url?: string) {
+      if (disposed || url !== TABLE_WIDGET_URL) return;
+      if (window.location.pathname === "/collection" && window.location.hash === "#mochi-table") return;
+      router.push("/collection#mochi-table");
+    }
+    void listenNative<"appUrlOpen", { url: string }>(app, "appUrlOpen", ({ url }) => openMochiTable(url)).then((h) => {
+      if (!h) return;
+      if (disposed) removeHandle(h);
+      else handles.push(h);
+    });
+    void Promise.resolve(app?.getLaunchUrl?.())
+      .then((launch) => openMochiTable(launch?.url))
+      .catch(() => {});
 
     // 외부 링크(레시피 원문 등)는 시스템 브라우저로 — WebView 안에서 열리면 돌아올 길이 없다.
     function onClick(e: MouseEvent) {
