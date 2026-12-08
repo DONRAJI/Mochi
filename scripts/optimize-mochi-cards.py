@@ -16,13 +16,15 @@ from PIL import Image
 SRC = os.path.join("Mochi Design System", "uploads")
 OUT = os.path.join("public", "mochi-cards")
 
-# 카드 id → 원본 파일명 (id는 seed.ts의 MochiCard.id·imageUrl과 일치해야 함)
+# 카드 id → 원본 파일명 (시드 또는 카드 추가 마이그레이션의 id·image_url과 일치해야 함)
 CARDS = {
     "tofu": "tofu.png", "egg": "egg.png", "milk": "milk.png", "banana": "banana.png",
     "cabbage": "cabbage.png", "apple": "apple.png", "carrot": "carrot.png", "corn": "corn.png",
     "shrimp": "shrmp.png", "cheese": "cheese.png", "broccoli": "broccoli.png", "tomato": "tomato.png",
     "salmon": "salmon.png", "avocado": "avocado.png", "steak": "steak.png", "sweet-potato": "sweet potato.png",
     "bibimbap": "bibimbab.png", "ramen": "ramen.png", "bento": "dosi.png", "dessert": "dessert.png",
+    "gingerbread": "gingerbread.png", "hot-cocoa": "hot-cocoa.png",
+    "bungeoppang": "bungeoppang.png", "hotteok": "hotteok.png",
 }
 
 # 바닥 40%를 '몸통'으로 보는 휴리스틱이 안 맞는 카드의 수동 보정(배율).

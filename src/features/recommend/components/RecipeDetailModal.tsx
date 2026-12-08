@@ -6,6 +6,7 @@ import Image from "next/image";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import { MochiAvatar } from "@/components/ui/MochiAvatar";
+import { RecordSeedProgress } from "@/features/record/components/RecordSeedProgress";
 import { useMarkMealEaten, useMarkMealWithPhoto } from "@/features/record/hooks/useRecord";
 import { resizeImage } from "@/features/record/photo";
 import { estimateSlot, SLOT_LABEL } from "@/features/record/slot";
@@ -31,7 +32,7 @@ export function RecipeDetailModal({
   onClose: () => void;
 }) {
   const router = useRouter();
-  const mark = useMarkMealEaten();
+  const mark = useMarkMealEaten({ inline: true });
   const markPhoto = useMarkMealWithPhoto(); // 사진 첨부 기록(B안)
   const addPlan = useAddPlan();
   const addShopping = useAddShopping();
@@ -114,8 +115,9 @@ export function RecipeDetailModal({
               {SLOT_LABEL[result.slot as MealSlot]}으로{" "}
               {result.cardAcquired ? "기록했어요 · 첫 발견! 🎉" : "기록했어요 😊"}
             </p>
-            {/* 뽑기 씨앗 적립 — 건강 행동의 보상(PRD 12.2) */}
-            <p className="text-sm font-display text-cocoa">🌱 씨앗 +{result.seedsEarned}</p>
+            <div className="w-full rounded-mochi-sm bg-cream-100 p-3">
+              <RecordSeedProgress progress={result} onNavigate={close} />
+            </div>
             {/* 연속은 이어갈 때만 — 끊겨 1일로 돌아간 순간에 숫자를 들이밀지 않는다(growth.streakNote). */}
             {result.streakCount >= 2 && (
               <p className="text-sm text-cocoa-faint">🍮 {result.streakCount}일째 이어가는 중</p>
@@ -123,21 +125,7 @@ export function RecipeDetailModal({
             {result.shieldUsed && (
               <p className="text-sm text-cocoa-soft">🛡️ 보호권이 스트릭을 지켜줬어요!</p>
             )}
-            {/* 기록→뽑기 브릿지 — 씨앗이 다 모였으면 도감으로 바로 (루프의 마지막 연결) */}
-            {result.canDraw ? (
-              <div className="flex w-full gap-2">
-                <Button variant="soft" className="flex-1" onClick={close}>
-                  닫기
-                </Button>
-                <Button className="flex-1" onClick={() => router.push("/collection")}>
-                  🎁 뽑으러 가기
-                </Button>
-              </div>
-            ) : (
-              <Button className="w-full" onClick={close}>
-                닫기
-              </Button>
-            )}
+            <Button className="w-full" onClick={close}>닫기</Button>
           </div>
         ) : (
           <>

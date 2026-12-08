@@ -11,7 +11,7 @@ import * as planApi from "../api/plan.api";
 import { weekDates } from "../week";
 import type { AddPlanRequest, MovePlanRequest, PlannedMealResponse } from "../plan";
 import { makeTempCanceller } from "@/lib/optimistic-temp";
-import { useMochiStore } from "@/store/mochi";
+import { useMealRecorded } from "@/features/record/hooks/useRecord";
 
 /** 이번 주(월~일) 계획. queryKey에 from/to를 넣어 주가 바뀌면 자동 갱신. */
 export function usePlanWeek() {
@@ -143,7 +143,7 @@ export function useMovePlan() {
 /** 계획한 끼니 '먹었어요' — 기록 루프(스트릭·도감·모찌)로 이어진다. */
 export function useEatPlan() {
   const qc = useQueryClient();
-  const cheer = useMochiStore((s) => s.cheer);
+  const onSuccess = useMealRecorded();
   return useMutation({
     mutationKey: planMutationKey,
     mutationFn: (id: string) => planApi.eatPlan(id),
@@ -154,12 +154,7 @@ export function useEatPlan() {
       return { prev };
     },
     onError: (_e, _id, ctx) => rollbackPlan(qc, ctx?.prev),
-    onSuccess: () => {
-      cheer();
-      qc.invalidateQueries({ queryKey: ["collection"] });
-      qc.invalidateQueries({ queryKey: ["mochi"] });
-      qc.invalidateQueries({ queryKey: ["record"] });
-    },
+    onSuccess,
     onSettled: () => settlePlanIfLast(qc), // 계획(plan)은 가드로 — 다른 도메인은 위 onSuccess에서
   });
 }

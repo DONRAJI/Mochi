@@ -1,3 +1,5 @@
+import type { CardSeasonId } from "./cardSeason";
+
 /** 모찌 뽑기 카드 한 장 (PRD 12). 미획득이면 acquired=false·count=0(실루엣 티저). */
 export interface MochiCardResponse {
   id: string;
@@ -17,7 +19,11 @@ export interface MochiCollectionResponse {
   total: number;
   acquired: number;
   cards: MochiCardResponse[];
+  seasonalCards: MochiCardResponse[];
+  activeSeason: { id: CardSeasonId; label: string } | null;
 }
+
+export type DrawPool = "standard" | CardSeasonId;
 
 /** 뽑기 결과 — 카드 + 신규 여부 + 중복 환급 + 남은 씨앗. */
 export interface DrawResultResponse {

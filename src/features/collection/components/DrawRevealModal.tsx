@@ -17,6 +17,7 @@ interface DrawRevealModalProps {
   result: DrawResultResponse | null;
   canDrawAgain: boolean;
   drawing: boolean;
+  error: string | null;
   onDrawAgain: () => void;
   onClose: () => void;
 }
@@ -30,6 +31,7 @@ export function DrawRevealModal({
   result,
   canDrawAgain,
   drawing,
+  error,
   onDrawAgain,
   onClose,
 }: DrawRevealModalProps) {
@@ -41,6 +43,7 @@ export function DrawRevealModal({
           result={result}
           canDrawAgain={canDrawAgain}
           drawing={drawing}
+          error={error}
           onDrawAgain={onDrawAgain}
           onClose={onClose}
         />
@@ -53,6 +56,7 @@ function RevealCard({
   result,
   canDrawAgain,
   drawing,
+  error,
   onDrawAgain,
   onClose,
 }: DrawRevealModalProps & { result: DrawResultResponse }) {
@@ -151,6 +155,7 @@ function RevealCard({
             더 친해졌어요 ×{result.card.count} · 🌱 +{result.refund}
           </p>
         )}
+        {error && <p role="status" className="text-sm text-cocoa-soft">{error}</p>}
 
         <div className="mt-1 flex w-full gap-2">
           {canDrawAgain && (
