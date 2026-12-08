@@ -15,12 +15,12 @@ import { kstDayKey } from "@/lib/kst";
 export type MochiSeason = "christmas" | "newyear";
 
 /**
- * 시즌별로 그림이 준비된 포즈. 파일: public/mochi/seasons/<season>/<state>.png
- * ⚠️ 파일을 넣을 때 여기에도 포즈를 추가해야 켜진다. 목록에 있는데 파일이 없으면 테스트가 실패한다.
+ * 시즌별 상태와 그림 파일명. 파일: public/mochi/seasons/<season>/<sprite>.png
+ * 새해·설에는 졸림 상태에서 세배하는 모찌를 보여준다.
  */
-export const SEASON_SPRITES: Readonly<Record<MochiSeason, readonly MochiState[]>> = {
-  christmas: [],
-  newyear: [],
+export const SEASON_SPRITES: Readonly<Record<MochiSeason, Partial<Record<MochiState, string>>>> = {
+  christmas: { idle: "idle", happy: "happy", sleepy: "sleepy", cheer: "cheer" },
+  newyear: { idle: "idle", happy: "happy", sleepy: "bow", cheer: "cheer" },
 };
 
 /**
@@ -68,8 +68,9 @@ export function seasonAt(ms = Date.now()): MochiSeason | null {
 /** 모찌 그림 경로 — 시즌이고 그 포즈 그림이 있으면 시즌 그림, 아니면 기본 그림. */
 export function mochiSpriteSrc(state: MochiState, ms = Date.now()): string {
   const season = seasonAt(ms);
-  if (season && SEASON_SPRITES[season].includes(state)) {
-    return `/mochi/seasons/${season}/${state}.png`;
+  const sprite = season && SEASON_SPRITES[season][state];
+  if (sprite) {
+    return `/mochi/seasons/${season}/${sprite}.png`;
   }
   return `/mochi/${state}.png`;
 }

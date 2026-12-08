@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import type { MealSeedProgress } from "@/features/record/types";
 
 /**
  * 전역 클라 상태: 모찌 환호(cheer) 오버레이 (conventions.md — 상태 관리).
@@ -16,10 +17,25 @@ interface MochiStore {
   cheer: () => void;
   /** 환호 시간이 지나면 홈이 호출 — 서버 상태로 복귀. */
   settle: () => void;
+  recordNotice: { progress: MealSeedProgress; accountId: string | undefined; expiresAt: number } | null;
+  celebrateRecord: (progress: MealSeedProgress, accountId: string | undefined, inline: boolean) => void;
+  dismissRecordNotice: (recordId: string) => void;
 }
 
 export const useMochiStore = create<MochiStore>((set) => ({
   cheerAt: null,
   cheer: () => set({ cheerAt: Date.now() }),
   settle: () => set({ cheerAt: null }),
+  recordNotice: null,
+  celebrateRecord: (progress, accountId, inline) => {
+    const now = Date.now();
+    set({
+      cheerAt: now,
+      recordNotice: inline ? null : { progress, accountId, expiresAt: now + 8000 },
+    });
+  },
+  dismissRecordNotice: (recordId) =>
+    set((state) =>
+      state.recordNotice?.progress.recordId === recordId ? { recordNotice: null } : state,
+    ),
 }));

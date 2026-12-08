@@ -51,24 +51,30 @@ describe("seasonAt", () => {
 describe("mochiSpriteSrc", () => {
   it("시즌이 아니면 기본 그림", () => {
     expect(mochiSpriteSrc("idle", kst("2027-05-05"))).toBe("/mochi/idle.png");
+    expect(mochiSpriteSrc("sleepy", kst("2027-01-04", "23:00"))).toBe("/mochi/sleepy.png");
   });
 
-  it("시즌이어도 그 포즈 그림이 없으면 기본 그림", () => {
+  it("크리스마스에는 네 포즈 모두 산타 그림을 쓴다", () => {
     const christmasDay = kst("2026-12-25");
     for (const state of ["idle", "happy", "cheer", "sleepy"] as const) {
-      const src = mochiSpriteSrc(state, christmasDay);
-      if (SEASON_SPRITES.christmas.includes(state)) {
-        expect(src).toBe(`/mochi/seasons/christmas/${state}.png`);
-      } else {
-        expect(src).toBe(`/mochi/${state}.png`);
+      expect(mochiSpriteSrc(state, christmasDay)).toBe(`/mochi/seasons/christmas/${state}.png`);
+    }
+  });
+
+  it("새해와 설에는 졸림 상태에 세배 그림을 쓴다", () => {
+    for (const date of ["2027-01-01", "2027-02-07"]) {
+      const night = kst(date, "23:00");
+      expect(mochiSpriteSrc("sleepy", night)).toBe("/mochi/seasons/newyear/bow.png");
+      for (const state of ["idle", "happy", "cheer"] as const) {
+        expect(mochiSpriteSrc(state, night)).toBe(`/mochi/seasons/newyear/${state}.png`);
       }
     }
   });
 
   it("목록에 있는 시즌 그림은 파일이 실제로 있다 (깨진 그림 방지)", () => {
     for (const season of Object.keys(SEASON_SPRITES) as MochiSeason[]) {
-      for (const state of SEASON_SPRITES[season]) {
-        const file = join(process.cwd(), "public", "mochi", "seasons", season, `${state}.png`);
+      for (const sprite of Object.values(SEASON_SPRITES[season])) {
+        const file = join(process.cwd(), "public", "mochi", "seasons", season, `${sprite}.png`);
         expect(existsSync(file), file).toBe(true);
       }
     }

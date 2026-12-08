@@ -195,6 +195,7 @@ export async function markMealEaten(
       cardAcquired,
       shieldUsed: s.shieldUsed,
       seedsEarned,
+      seedsToDraw: Math.max(0, DRAW_COST - updated.mochiSeeds),
       canDraw: updated.mochiSeeds >= DRAW_COST, // 기록→뽑기 브릿지 — 뽑기 가능 여부는 서버가 결정
     };
   });

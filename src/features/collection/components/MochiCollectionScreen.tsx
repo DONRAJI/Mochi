@@ -13,10 +13,12 @@ import { RarityBadge } from "./RarityBadge";
 import { DrawRevealModal } from "./DrawRevealModal";
 import { MochiRewardShelf } from "./MochiRewardShelf";
 import { ShareButton } from "./ShareButton";
+import { CardWishPreview } from "./CardWishPreview";
 import { useMochiCollection, useDrawCard } from "../hooks/useCollection";
 import { RARITY_TINT } from "../rarityTint";
+import { FetchError } from "@/lib/fetcher";
 import { cn } from "@/lib/utils";
-import type { MochiCardResponse, DrawResultResponse } from "../types";
+import type { MochiCardResponse, DrawPool, DrawResultResponse } from "../types";
 
 /** 📖 모찌 도감 (PRD 12) — 건강 행동으로 모은 씨앗으로 모찌 카드를 뽑아 모은다(리텐션 엔진). */
 export function MochiCollectionScreen() {
@@ -24,18 +26,28 @@ export function MochiCollectionScreen() {
   const draw = useDrawCard();
   const [selected, setSelected] = useState<MochiCardResponse | null>(null);
   const [reveal, setReveal] = useState<DrawResultResponse | null>(null);
+  const [revealPool, setRevealPool] = useState<DrawPool>("standard");
 
   const seeds = data?.seeds ?? 0;
   const cost = data?.drawCost ?? 5;
   const cards = data?.cards ?? [];
+  const seasonalCards = data?.seasonalCards ?? [];
+  const activeSeason = data?.activeSeason;
   const acquired = data?.acquired ?? 0;
   const total = data?.total ?? cards.length;
   const canDraw = seeds >= cost && !draw.isPending;
+  const drawError =
+    draw.error instanceof FetchError ? draw.error.message : draw.error && "잠깐 안 됐어요. 다시 해볼까요?";
   const toNext = cost - (seeds % cost); // 다음 뽑기까지 남은 씨앗
 
-  function onDraw() {
+  function onDraw(pool: DrawPool) {
     if (seeds < cost || draw.isPending) return;
-    draw.mutate(undefined, { onSuccess: (r) => setReveal(r) });
+    draw.mutate(pool, {
+      onSuccess: (result) => {
+        setRevealPool(pool);
+        setReveal(result);
+      },
+    });
   }
 
   return (
@@ -60,18 +72,48 @@ export function MochiCollectionScreen() {
             <Gauge value={canDraw ? cost : seeds % cost} max={cost} tone="mint" />
             <Button
               className={cn("w-full", !canDraw && "opacity-60")}
-              onClick={onDraw}
+              onClick={() => onDraw("standard")}
             >
-              {draw.isPending
+              {draw.isPending && draw.variables === "standard"
                 ? "뽑는 중이에요…"
                 : canDraw
                   ? `🎁 모찌 뽑기 (씨앗 ${cost})`
                   : `씨앗 ${toNext}개 더 모으면 뽑아요`}
             </Button>
-            {draw.isError && (
-              <p className="text-center text-sm text-cocoa-soft">잠깐 안 됐어요. 다시 해볼까요?</p>
+            {drawError && !reveal && (
+              <p role="status" className="text-center text-sm text-cocoa-soft">
+                {drawError}
+              </p>
             )}
           </Card>
+
+          {data && <CardWishPreview collection={data} />}
+
+          {seasonalCards.length > 0 && (
+            <Card className="flex scroll-mt-4 flex-col gap-3" id="seasonal-cards">
+              <h2 className="font-display text-cocoa">시즌 카드</h2>
+              {activeSeason && (
+                <Button
+                  variant="soft"
+                  className={cn("w-full bg-peach-soft", !canDraw && "opacity-60")}
+                  onClick={() => onDraw(activeSeason.id)}
+                >
+                  {draw.isPending && draw.variables === activeSeason.id
+                    ? "뽑는 중이에요…"
+                    : `${activeSeason.label} 뽑기 (씨앗 ${cost})`}
+                </Button>
+              )}
+              <div className="grid grid-cols-3 gap-3">
+                {seasonalCards.map((card) => (
+                  <MochiCardTile
+                    key={card.id}
+                    card={card}
+                    onClick={() => card.acquired && setSelected(card)}
+                  />
+                ))}
+              </div>
+            </Card>
+          )}
 
           <CompleteGauge have={acquired} total={total} />
 
@@ -82,17 +124,27 @@ export function MochiCollectionScreen() {
           </div>
 
           <MochiRewardShelf cards={cards} />
-          <ShareButton tabLabel="모찌" acquired={acquired} />
+          <ShareButton
+            tabLabel="모찌"
+            acquired={acquired + seasonalCards.filter((card) => card.acquired).length}
+          />
         </>
       )}
 
       <DrawRevealModal
         result={reveal}
         // 방금 뽑기 후엔 서버가 알려준 잔여 씨앗(seedsLeft)으로 판단 — 캐시 갱신 전 stale 방지.
-        canDrawAgain={(reveal?.seedsLeft ?? seeds) >= cost}
+        canDrawAgain={
+          (reveal?.seedsLeft ?? seeds) >= cost &&
+          (revealPool === "standard" || revealPool === activeSeason?.id)
+        }
         drawing={draw.isPending}
-        onDrawAgain={onDraw}
-        onClose={() => setReveal(null)}
+        error={drawError}
+        onDrawAgain={() => onDraw(revealPool)}
+        onClose={() => {
+          setReveal(null);
+          if (draw.isError) draw.reset();
+        }}
       />
 
       <Modal open={selected !== null} onClose={() => setSelected(null)}>

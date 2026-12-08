@@ -17,8 +17,9 @@ import {
   fetchFrequentMeals,
 } from "../api/record.api";
 import { useMochiStore } from "@/store/mochi";
+import { useMe } from "@/features/auth/hooks/useAuth";
 import { estimateSlot } from "../slot";
-import type { MarkMealRequest, MealSlot, ProfileRequest } from "../types";
+import type { MarkMealRequest, MealSeedProgress, MealSlot, ProfileRequest } from "../types";
 
 /** queryKey ["record","streak"] — 먹었어요 시 함께 갱신. */
 export function useStreak() {
@@ -98,35 +99,36 @@ export function useAddWeight() {
   });
 }
 
+/** 모든 식사 기록 경로에서 성공 응답의 씨앗 진행도를 사용한다. */
+export function useMealRecorded(inline = false) {
+  const qc = useQueryClient();
+  const { data: me } = useMe();
+  const celebrate = useMochiStore((s) => s.celebrateRecord);
+  return (progress: MealSeedProgress) => {
+    celebrate(progress, me?.id, inline);
+    qc.invalidateQueries({ queryKey: ["record"] });
+    qc.invalidateQueries({ queryKey: ["mochi"] });
+    qc.invalidateQueries({ queryKey: ["collection"] });
+  };
+}
+
 /** 사진 한 장 기록(PRD 8-3) — 성공 시 모찌 cheer + 오늘 기록·모찌·도감 갱신. */
 export function useRecordPhoto() {
-  const qc = useQueryClient();
-  const cheer = useMochiStore((s) => s.cheer);
+  const onSuccess = useMealRecorded();
   return useMutation({
     // 끼니를 보내지 않으면 서버가 추정한다 — 예전엔 서버(UTC) 시각으로 추정돼 점심이 '간식', 저녁이
     // '아침'으로 남았고, 저녁 리마인더도 '오늘 저녁 기록 있음'을 못 알아봤다.
     mutationFn: (file: Blob) => recordPhoto(file, { slot: estimateSlot(new Date()) }),
-    onSuccess: () => {
-      cheer();
-      qc.invalidateQueries({ queryKey: ["record"] });
-      qc.invalidateQueries({ queryKey: ["mochi"] });
-      qc.invalidateQueries({ queryKey: ["collection"] });
-    },
+    onSuccess,
   });
 }
 
 /** '먹었어요' — 성공 시 모찌가 즉시 cheer, 도감·모찌·스트릭 갱신. */
-export function useMarkMealEaten() {
-  const qc = useQueryClient();
-  const cheer = useMochiStore((s) => s.cheer);
+export function useMarkMealEaten({ inline = false } = {}) {
+  const onSuccess = useMealRecorded(inline);
   return useMutation({
     mutationFn: (input: MarkMealRequest) => markMealEaten(input),
-    onSuccess: () => {
-      cheer();
-      qc.invalidateQueries({ queryKey: ["collection"] });
-      qc.invalidateQueries({ queryKey: ["mochi"] });
-      qc.invalidateQueries({ queryKey: ["record"] }); // 스트릭 갱신
-    },
+    onSuccess,
   });
 }
 
@@ -136,7 +138,7 @@ export function useMarkMealEaten() {
  */
 export function useMarkMealWithPhoto() {
   const qc = useQueryClient();
-  const cheer = useMochiStore((s) => s.cheer);
+  const mealRecorded = useMealRecorded(true);
   return useMutation({
     mutationFn: (v: {
       blob: Blob;
@@ -145,11 +147,8 @@ export function useMarkMealWithPhoto() {
       refId?: string;
       rarity?: string;
     }) => recordPhoto(v.blob, { mode: v.mode, slot: v.slot, refId: v.refId, rarity: v.rarity }),
-    onSuccess: () => {
-      cheer();
-      qc.invalidateQueries({ queryKey: ["collection"] });
-      qc.invalidateQueries({ queryKey: ["mochi"] });
-      qc.invalidateQueries({ queryKey: ["record"] });
+    onSuccess: (result) => {
+      mealRecorded(result);
       qc.invalidateQueries({ queryKey: ["recommend"] }); // 내 사진 반영
     },
   });

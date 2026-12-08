@@ -6,7 +6,7 @@ const meta: Record<string, { label: string; cls: string }> = {
   rare: { label: "레어", cls: "bg-mint-soft text-cocoa" },
   epic: { label: "에픽", cls: "bg-lavender-soft text-cocoa" },
   legendary: { label: "전설", cls: "bg-butter-soft text-cocoa" },
-  seasonal: { label: "한정", cls: "bg-peach-soft text-cocoa" },
+  seasonal: { label: "시즌", cls: "bg-peach-soft text-cocoa" },
 };
 
 export function RarityBadge({ rarity }: { rarity: string }) {
