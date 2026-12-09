@@ -1,4 +1,5 @@
 import { Card } from "@/components/ui/Card";
+import { IngredientIcon } from "./IngredientIcon";
 
 interface ShelfItem {
   name: string;
@@ -32,7 +33,7 @@ function Row({ title, items }: { title: string; items: ShelfItem[] }) {
             key={i.name}
             className="flex min-w-fit items-center gap-1.5 rounded-mochi-sm bg-cream-50 px-3 py-1.5 text-sm text-cocoa"
           >
-            <span>{i.emoji}</span>
+            <IngredientIcon name={i.name} emoji={i.emoji} size="shelf" />
             <span>{i.name}</span>
           </div>
         ))}

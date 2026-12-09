@@ -1,8 +1,8 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { drawableWishCards } from "@/features/collection/cardWish";
+import { CardSilhouette } from "@/features/collection/components/CardSilhouette";
 import { useMochiCollection } from "@/features/collection/hooks/useCollection";
 import { useCardWish } from "@/features/collection/hooks/useCardWish";
 import type { MealSeedProgress } from "../types";
@@ -17,25 +17,18 @@ export function RecordSeedProgress({
   const { wishId } = useCardWish();
   const { data } = useMochiCollection(wishId !== null);
   const wish = wishId && data ? drawableWishCards(data).find((card) => card.id === wishId) : null;
-  const isSeasonal = wish?.rarity === "seasonal";
-  const willDraw = isSeasonal ? "시즌 뽑기" : "뽑기";
-  const drawLink = isSeasonal ? "/collection#seasonal-cards" : "/collection";
   const progressText = progress.canDraw
-    ? `지금 ${willDraw}를 할 수 있어요!`
+    ? "지금 뽑기를 할 수 있어요!"
     : progress.seedsToDraw > 0
-      ? `다음 ${willDraw}까지 씨앗 ${progress.seedsToDraw}개`
+      ? `다음 뽑기까지 씨앗 ${progress.seedsToDraw}개`
       : null;
 
   return (
     <div className="flex w-full items-center gap-2 text-left">
       {wish && (
-        <Image
-          src={wish.imageUrl}
-          alt=""
-          width={64}
-          height={64}
-          className="h-16 w-16 shrink-0 rounded-mochi-sm bg-peach-soft object-contain"
-        />
+        <div className="shrink-0 rounded-mochi-sm bg-peach-soft">
+          <CardSilhouette imageUrl={wish.imageUrl} className="size-16" />
+        </div>
       )}
       <div className="min-w-0 flex-1">
         <div role="status">
@@ -46,7 +39,7 @@ export function RecordSeedProgress({
           {progressText && <p className="text-sm text-cocoa-soft">{progressText}</p>}
         </div>
         <Link
-          href={progress.canDraw ? drawLink : "/collection#card-wishes"}
+          href={progress.canDraw ? "/collection" : "/collection#card-wishes"}
           onClick={onNavigate}
           className="inline-flex min-h-8 items-center text-sm font-display text-cocoa underline underline-offset-2"
         >

@@ -1,9 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { drawableWishCards, featuredWishCards } from "./cardWish";
+import { drawableWishCards, filterWishCards } from "./cardWish";
 import type { MochiCardResponse } from "./types";
 
 function card(id: string, rarity = "common", acquired = false): MochiCardResponse {
   return { id, rarity, acquired, name: id, imageUrl: "", flavor: "", count: 0, acquiredAt: null };
+}
+
+function seasonal(c: MochiCardResponse, inSeason: boolean) {
+  return { ...c, inSeason };
 }
 
 describe("만나보고 싶은 모찌", () => {
@@ -13,25 +17,26 @@ describe("만나보고 싶은 모찌", () => {
   const cocoa = card("hot-cocoa", "seasonal");
   const cookie = card("gingerbread", "seasonal", true);
 
-  it("지금 뽑을 수 있는 시즌 미획득 카드를 우선 미리보기로 보여준다", () => {
+  it("지금 뽑을 수 있는 시즌과 상시 미획득 카드를 전부 보여준다", () => {
     const candidates = drawableWishCards({
       cards: [tofu, ramen, apple],
-      seasonalCards: [cookie, cocoa],
-      activeSeason: { id: "christmas", label: "크리스마스" },
+      seasonalCards: [seasonal(cookie, true), seasonal(cocoa, true)],
     });
-    expect(featuredWishCards(candidates, null)).toEqual([cocoa, apple, ramen]);
+    expect(filterWishCards(candidates, "all", "")).toEqual([seasonal(cocoa, true), tofu, ramen, apple]);
   });
 
   it("시즌이 지나거나 이미 얻은 카드는 찜 후보에서 제외한다", () => {
     const candidates = drawableWishCards({
       cards: [card("apple", "common", true), tofu],
-      seasonalCards: [cookie, cocoa],
-      activeSeason: null,
+      seasonalCards: [seasonal(cookie, false), seasonal(cocoa, false)],
     });
-    expect(featuredWishCards(candidates, cocoa.id)).toEqual([tofu]);
+    expect(candidates).toEqual([tofu]);
   });
 
-  it("아직 뽑을 수 있는 찜 카드는 기본 추천이 달라져도 표시한다", () => {
-    expect(featuredWishCards([cocoa, apple, ramen, tofu], tofu.id)).toEqual([cocoa, apple, tofu]);
+  it("등급과 공백을 무시한 이름 검색을 함께 적용한다", () => {
+    const bento = { ...card("bento", "legendary"), name: "도시락 모찌" };
+    expect(filterWishCards([cocoa, apple, ramen, tofu, bento], "legendary", "")).toEqual([ramen, bento]);
+    expect(filterWishCards([cocoa, apple, ramen, tofu, bento], "legendary", "도시락모찌")).toEqual([bento]);
+    expect(filterWishCards([cocoa, apple, ramen, tofu, bento], "seasonal", "도시락모찌")).toEqual([]);
   });
 });

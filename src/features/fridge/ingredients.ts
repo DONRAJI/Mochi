@@ -1,3 +1,5 @@
+import { buildCanonicalMap, canonicalize } from "./canonical";
+
 /** 자주 쓰는 재료 팔레트 (수동 스티커 입력 + 표시용 이모지 매핑). 이름은 recipe 시드 재료와 맞춤. */
 export interface IngredientPreset {
   emoji: string;
@@ -58,4 +60,21 @@ const EMOJI_BY_NAME = new Map(COMMON_INGREDIENTS.map((i) => [i.name, i.emoji]));
 /** 재료 이름 → 이모지. 모르는 재료는 기본 스티커. */
 export function emojiForIngredient(name: string): string {
   return EMOJI_BY_NAME.get(name) ?? "🥗";
+}
+
+const INGREDIENT_ART = [
+  { name: "두부", aliases: [], file: "tofu" },
+  { name: "김치", aliases: ["배추김치"], file: "kimchi" },
+  { name: "대파", aliases: ["파"], file: "scallion" },
+  { name: "요거트", aliases: ["그릭요거트", "플레인요거트", "요구르트"], file: "yogurt" },
+  { name: "연어", aliases: [], file: "salmon" },
+];
+
+const ART_NAMES = buildCanonicalMap(INGREDIENT_ART);
+const ART_FILES = new Map(INGREDIENT_ART.map(({ name, file }) => [name, file]));
+
+/** 재료 그림이 준비된 이름에만 정적 에셋 경로를 돌려준다. */
+export function imageForIngredient(name: string): string | undefined {
+  const file = ART_FILES.get(canonicalize(name, ART_NAMES));
+  return file ? `/stickers/ingredients/${file}.webp` : undefined;
 }

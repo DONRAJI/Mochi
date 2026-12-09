@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import { COMMON_INGREDIENTS, type IngredientPreset } from "../ingredients";
 import { useAddIngredient, useIngredients } from "../hooks/useFridge";
 import type { Storage } from "../shelfLife";
+import { IngredientIcon } from "./IngredientIcon";
 
 /**
  * 재료 담기 — 자주 쓰는 재료 톡 누르기(스티커) + 직접 입력.
@@ -89,7 +90,7 @@ export function AddIngredientSheet({ open, onClose }: { open: boolean; onClose: 
               )}
             >
               {has && <span className="absolute right-1 top-1 text-[10px] text-cocoa-soft">✓</span>}
-              <span className="text-2xl">{p.emoji}</span>
+              <IngredientIcon name={p.name} emoji={p.emoji} size="picker" />
               {p.name}
             </button>
           );

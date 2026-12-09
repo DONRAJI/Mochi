@@ -4,4 +4,6 @@
     <string name="title_activity_main">모찌 다이어트</string>
     <string name="package_name">app.vercel.mochi_nu_ashen.twa</string>
     <string name="custom_url_scheme">app.vercel.mochi_nu_ashen.twa</string>
+    <string name="mochi_table_widget_title">나의 식탁</string>
+    <string name="mochi_table_widget_empty">모찌를 식탁에 앉혀요</string>
 </resources>

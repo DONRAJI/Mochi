@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as authApi from "../api/auth.api";
 import { setIdleSession, clearIdleSession } from "../idleSession";
 import { releaseReminderChannel } from "@/features/notify/release";
+import { clearTableWidget } from "@/features/collection/tableWidget";
 import type {
   SignupRequest,
   LoginRequest,
@@ -74,6 +75,7 @@ export function useLogout() {
       dropAccountCache(qc);
       qc.setQueryData(meKey, null);
       clearIdleSession();
+      void clearTableWidget().catch(() => {});
     },
   });
 }
@@ -85,6 +87,7 @@ export function useDeleteAccount() {
     mutationFn: () => authApi.deleteAccount(),
     onSuccess: () => {
       clearIdleSession();
+      void clearTableWidget().catch(() => {});
       qc.clear(); // 남은 개인 데이터 캐시 전부 제거
     },
   });

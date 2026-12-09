@@ -3,7 +3,7 @@ import { getSessionUserId } from "@/server/auth/session";
 import { ok, fail, toErrorResponse } from "@/lib/api-response";
 import { messages } from "@/lib/messages";
 
-/** GET /api/collection/mochi — 모찌 뽑기 도감(카드 16 ⋈ 획득 + 씨앗). 인증 필수. */
+/** GET /api/collection/mochi — 모찌 뽑기 도감(카드 카탈로그 ⋈ 획득 + 씨앗). 인증 필수. */
 export async function GET() {
   try {
     const userId = await getSessionUserId();

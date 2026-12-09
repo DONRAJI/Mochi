@@ -186,40 +186,40 @@ const convenience: SeedConv[] = [
   { id: "seed-conv-yakult", name: "요구르트", emoji: "🥛", brand: "hy", rarity: "common", kcal: 60, protein: 2 },
 ];
 
-// 모찌 뽑기 카드 16종 (PRD 12) — 4등급×4. imageUrl = public/mochi-cards/{id}.webp.
+// 상시 모찌 뽑기 카드 20종 (PRD 12) — 일반 8·레어 4·에픽 4·전설 4. 등급 기준은 PRD 12.3.
+// 시즌 카드는 여기 없고 마이그레이션(winter_season_cards)으로 들어간다. imageUrl = public/mochi-cards/{id}.webp.
 const mochiCards: {
   id: string;
   name: string;
   rarity: Rarity;
   flavor: string;
   foodTheme: string;
-  sortOrder: number;
 }[] = [
   // COMMON — 냉장고 기본 재료
-  { id: "tofu", name: "두부 모찌", rarity: "common", foodTheme: "두부", sortOrder: 1, flavor: "부드럽고 든든해요. 모찌가 제일 자주 만나는 친구예요 🧈" },
-  { id: "egg", name: "계란 모찌", rarity: "common", foodTheme: "계란", sortOrder: 2, flavor: "동글동글 노른자를 쏙! 아침을 깨우는 모찌예요 🥚" },
-  { id: "milk", name: "우유 모찌", rarity: "common", foodTheme: "우유", sortOrder: 3, flavor: "하얗고 고소해요. 뼈가 튼튼해지는 기분! 🥛" },
-  { id: "banana", name: "바나나 모찌", rarity: "common", foodTheme: "바나나", sortOrder: 4, flavor: "달콤하고 말랑해요. 기운이 쑥 나요 🍌" },
+  { id: "tofu", name: "두부 모찌", rarity: "common", foodTheme: "두부", flavor: "부드럽고 든든해요. 모찌가 제일 자주 만나는 친구예요 🧈" },
+  { id: "egg", name: "계란 모찌", rarity: "common", foodTheme: "계란", flavor: "동글동글 노른자를 쏙! 아침을 깨우는 모찌예요 🥚" },
+  { id: "milk", name: "우유 모찌", rarity: "common", foodTheme: "우유", flavor: "하얗고 고소해요. 뼈가 튼튼해지는 기분! 🥛" },
   // COMMON — 확장팩 2
-  { id: "cabbage", name: "양배추 모찌", rarity: "common", foodTheme: "양배추", sortOrder: 5, flavor: "아삭아삭 초록 잎을 얹었어요. 속이 편안해져요 🥬" },
-  { id: "apple", name: "사과 모찌", rarity: "common", foodTheme: "사과", sortOrder: 6, flavor: "빨갛고 아삭! 하루 한 알 기분 좋은 모찌 🍎" },
-  { id: "carrot", name: "당근 모찌", rarity: "common", foodTheme: "당근", sortOrder: 7, flavor: "주황 당근을 쏙. 눈이 반짝반짝해져요 🥕" },
-  { id: "corn", name: "옥수수 모찌", rarity: "common", foodTheme: "옥수수", sortOrder: 8, flavor: "노랗고 톡톡 달콤해요. 기분까지 노란빛 🌽" },
-  // RARE
-  { id: "shrimp", name: "새우 모찌", rarity: "rare", foodTheme: "새우", sortOrder: 5, flavor: "탱글탱글 새우를 얹었어요. 조금 특별한 날 🦐" },
-  { id: "cheese", name: "치즈 모찌", rarity: "rare", foodTheme: "치즈", sortOrder: 6, flavor: "고소함이 사르르 녹아요. 기분 좋은 발견! 🧀" },
-  { id: "broccoli", name: "브로콜리 모찌", rarity: "rare", foodTheme: "브로콜리", sortOrder: 7, flavor: "초록초록 건강해요. 모찌가 힘이 나요 🥦" },
-  { id: "tomato", name: "토마토 모찌", rarity: "rare", foodTheme: "토마토", sortOrder: 8, flavor: "새콤달콤 반짝여요. 상큼한 하루 🍅" },
-  // EPIC — 든든한 영양
-  { id: "salmon", name: "연어 모찌", rarity: "epic", foodTheme: "연어", sortOrder: 9, flavor: "분홍빛 연어를 폭! 영양 가득 든든해요 🍣" },
-  { id: "avocado", name: "아보카도 모찌", rarity: "epic", foodTheme: "아보카도", sortOrder: 10, flavor: "부드러운 초록 크림 같아요. 귀한 손님 🥑" },
-  { id: "steak", name: "스테이크 모찌", rarity: "epic", foodTheme: "스테이크", sortOrder: 11, flavor: "육즙 가득! 오늘은 든든하게 먹은 날 🥩" },
-  { id: "sweet-potato", name: "고구마 모찌", rarity: "epic", foodTheme: "고구마", sortOrder: 12, flavor: "포근하고 달콤해요. 마음까지 따뜻 🍠" },
+  { id: "cabbage", name: "양배추 모찌", rarity: "common", foodTheme: "양배추", flavor: "아삭아삭 초록 잎을 얹었어요. 속이 편안해져요 🥬" },
+  { id: "apple", name: "사과 모찌", rarity: "common", foodTheme: "사과", flavor: "빨갛고 아삭! 하루 한 알 기분 좋은 모찌 🍎" },
+  { id: "carrot", name: "당근 모찌", rarity: "common", foodTheme: "당근", flavor: "주황 당근을 쏙. 눈이 반짝반짝해져요 🥕" },
+  { id: "broccoli", name: "브로콜리 모찌", rarity: "common", foodTheme: "브로콜리", flavor: "초록초록 건강해요. 모찌가 힘이 나요 🥦" },
+  { id: "tomato", name: "토마토 모찌", rarity: "common", foodTheme: "토마토", flavor: "새콤달콤 반짝여요. 상큼한 하루 🍅" },
+  // RARE — 음식에 맞춘 자세
+  { id: "shrimp", name: "새우 모찌", rarity: "rare", foodTheme: "새우", flavor: "탱글탱글 새우를 번쩍 들었어요. 조금 특별한 날 🦐" },
+  { id: "cheese", name: "치즈 모찌", rarity: "rare", foodTheme: "치즈", flavor: "한 입 물었더니 치즈가 쭉 늘어나요. 기분 좋은 발견! 🧀" },
+  { id: "banana", name: "바나나 모찌", rarity: "rare", foodTheme: "바나나", flavor: "껍질을 살살 벗겼어요. 달콤하게 기운이 쑥 나요 🍌" },
+  { id: "corn", name: "옥수수 모찌", rarity: "rare", foodTheme: "옥수수", flavor: "옥수수를 한 줄씩 톡톡 냠냠. 기분까지 노란빛 🌽" },
+  // EPIC — 요리하는 한순간
+  { id: "salmon", name: "연어 모찌", rarity: "epic", foodTheme: "연어", flavor: "연어를 도톰하게 썰고 있어요. 영양 가득 든든해요 🍣" },
+  { id: "avocado", name: "아보카도 모찌", rarity: "epic", foodTheme: "아보카도", flavor: "아보카도를 꾹꾹 으깨요. 부드러운 초록 크림 완성 🥑" },
+  { id: "steak", name: "스테이크 모찌", rarity: "epic", foodTheme: "스테이크", flavor: "팬 위에서 스테이크를 휙! 육즙 가득 든든한 날 🥩" },
+  { id: "sweet-potato", name: "고구마 모찌", rarity: "epic", foodTheme: "고구마", flavor: "군고구마를 반으로 쪼갰더니 김이 모락모락. 마음까지 따뜻 🍠" },
   // LEGENDARY — 완성 요리
-  { id: "bibimbap", name: "비빔밥 모찌", rarity: "legendary", foodTheme: "비빔밥", sortOrder: 13, flavor: "알록달록 다 모였어요. 만나서 정말 반가워요! 🍲" },
-  { id: "ramen", name: "라멘 모찌", rarity: "legendary", foodTheme: "라멘", sortOrder: 14, flavor: "따끈한 국물에 퐁당! 전설의 한 그릇 🍜" },
-  { id: "bento", name: "도시락 모찌", rarity: "legendary", foodTheme: "도시락", sortOrder: 15, flavor: "정성 가득 도시락. 오늘도 잘 챙겨 먹었어요 🍱" },
-  { id: "dessert", name: "디저트 모찌", rarity: "legendary", foodTheme: "디저트", sortOrder: 16, flavor: "달콤한 마무리. 가장 특별한 모찌예요 🍰" },
+  { id: "bibimbap", name: "비빔밥 모찌", rarity: "legendary", foodTheme: "비빔밥", flavor: "알록달록 다 모였어요. 만나서 정말 반가워요! 🍲" },
+  { id: "ramen", name: "라멘 모찌", rarity: "legendary", foodTheme: "라멘", flavor: "따끈한 국물에 퐁당! 전설의 한 그릇 🍜" },
+  { id: "bento", name: "도시락 모찌", rarity: "legendary", foodTheme: "도시락", flavor: "정성 가득 도시락. 오늘도 잘 챙겨 먹었어요 🍱" },
+  { id: "dessert", name: "디저트 모찌", rarity: "legendary", foodTheme: "디저트", flavor: "달콤한 마무리. 가장 특별한 모찌예요 🍰" },
 ];
 
 async function main() {

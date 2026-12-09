@@ -7,6 +7,7 @@ import { FetchError } from "@/lib/fetcher";
 import { logout as apiLogout } from "@/features/auth/api/auth.api";
 import { clearIdleSession } from "@/features/auth/idleSession";
 import { isPublicPath } from "@/features/auth/publicPaths";
+import { clearTableWidget } from "@/features/collection/tableWidget";
 
 /** TanStack Query 전역 프로바이더 — 401 일괄 처리·재시도 정책 (conventions.md). */
 export function Providers({ children }: { children: ReactNode }) {
@@ -35,6 +36,7 @@ export function Providers({ children }: { children: ReactNode }) {
       clearIdleSession();
       await apiLogout().catch(() => {}); // 서버 세션은 이미 끝났고, 남아 있는 쿠키만 정리
       qc.clear();
+      void clearTableWidget().catch(() => {});
       routerRef.current.replace("/login");
     }
 

@@ -70,6 +70,8 @@ interface AppPlugin {
     event: "backButton",
     fn: (e: { canGoBack: boolean }) => void,
   ): MaybePromise<ListenerHandle>;
+  addListener(event: "appUrlOpen", fn: (e: { url: string }) => void): MaybePromise<ListenerHandle>;
+  getLaunchUrl?(): MaybePromise<{ url?: string } | undefined>;
   exitApp(): MaybePromise<void>;
 }
 
@@ -89,6 +91,10 @@ interface CapacitorBridge {
     App?: AppPlugin;
     Browser?: BrowserPlugin;
     SplashScreen?: SplashScreenPlugin;
+    MochiTableWidget?: {
+      update(options: { png: string }): MaybePromise<void>;
+      clear(): MaybePromise<void>;
+    };
   };
 }
 
@@ -149,6 +155,7 @@ export function nativePlugins() {
     app: p?.App,
     browser: p?.Browser,
     splash: p?.SplashScreen,
+    tableWidget: p?.MochiTableWidget,
   };
 }
 

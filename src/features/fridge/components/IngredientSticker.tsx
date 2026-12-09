@@ -1,5 +1,5 @@
 import { cn } from "@/lib/utils";
-import { emojiForIngredient } from "../ingredients";
+import { IngredientIcon } from "./IngredientIcon";
 
 interface IngredientStickerProps {
   name: string;
@@ -66,7 +66,7 @@ export function IngredientSticker({
           ✕
         </button>
       )}
-      <span className="text-3xl">{emoji ?? emojiForIngredient(name)}</span>
+      <IngredientIcon name={name} emoji={emoji} size="grid" />
       <span className="text-xs text-cocoa-soft">{name}</span>
     </div>
   );

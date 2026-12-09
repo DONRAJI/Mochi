@@ -14,11 +14,13 @@ import { DrawRevealModal } from "./DrawRevealModal";
 import { MochiRewardShelf } from "./MochiRewardShelf";
 import { ShareButton } from "./ShareButton";
 import { CardWishPreview } from "./CardWishPreview";
+import { CardSilhouette } from "./CardSilhouette";
+import { MochiTable } from "./MochiTable";
 import { useMochiCollection, useDrawCard } from "../hooks/useCollection";
 import { RARITY_TINT } from "../rarityTint";
 import { FetchError } from "@/lib/fetcher";
 import { cn } from "@/lib/utils";
-import type { MochiCardResponse, DrawPool, DrawResultResponse } from "../types";
+import type { MochiCardResponse, DrawResultResponse } from "../types";
 
 /** 📖 모찌 도감 (PRD 12) — 건강 행동으로 모은 씨앗으로 모찌 카드를 뽑아 모은다(리텐션 엔진). */
 export function MochiCollectionScreen() {
@@ -26,28 +28,25 @@ export function MochiCollectionScreen() {
   const draw = useDrawCard();
   const [selected, setSelected] = useState<MochiCardResponse | null>(null);
   const [reveal, setReveal] = useState<DrawResultResponse | null>(null);
-  const [revealPool, setRevealPool] = useState<DrawPool>("standard");
 
   const seeds = data?.seeds ?? 0;
   const cost = data?.drawCost ?? 5;
   const cards = data?.cards ?? [];
   const seasonalCards = data?.seasonalCards ?? [];
-  const activeSeason = data?.activeSeason;
+  const seasonLabel = data?.seasonLabel ?? null;
+  // 이번 시즌 카드를 다 만났는지 — 다 모으면 뽑기에 더는 섞이지 않는다(cardSeason.ts).
+  const seasonDone = seasonalCards.filter((c) => c.inSeason).every((c) => c.acquired);
   const acquired = data?.acquired ?? 0;
   const total = data?.total ?? cards.length;
-  const canDraw = seeds >= cost && !draw.isPending;
+  const canAfford = seeds >= cost;
+  const canDraw = canAfford && !draw.isPending;
   const drawError =
     draw.error instanceof FetchError ? draw.error.message : draw.error && "잠깐 안 됐어요. 다시 해볼까요?";
-  const toNext = cost - (seeds % cost); // 다음 뽑기까지 남은 씨앗
+  const toNext = Math.max(0, cost - seeds);
 
-  function onDraw(pool: DrawPool) {
+  function onDraw() {
     if (seeds < cost || draw.isPending) return;
-    draw.mutate(pool, {
-      onSuccess: (result) => {
-        setRevealPool(pool);
-        setReveal(result);
-      },
-    });
+    draw.mutate(undefined, { onSuccess: (result) => setReveal(result) });
   }
 
   return (
@@ -66,15 +65,15 @@ export function MochiCollectionScreen() {
             <div className="flex items-center justify-between text-sm">
               <span className="font-display text-cocoa">🌱 씨앗 {seeds}</span>
               <span className="text-cocoa-faint">
-                {canDraw ? "지금 뽑을 수 있어요!" : `다음 뽑기까지 ${toNext}개`}
+                {canAfford ? "지금 뽑을 수 있어요!" : `다음 뽑기까지 ${toNext}개`}
               </span>
             </div>
-            <Gauge value={canDraw ? cost : seeds % cost} max={cost} tone="mint" />
+            <Gauge value={Math.min(seeds, cost)} max={cost} tone="mint" />
             <Button
               className={cn("w-full", !canDraw && "opacity-60")}
-              onClick={() => onDraw("standard")}
+              onClick={onDraw}
             >
-              {draw.isPending && draw.variables === "standard"
+              {draw.isPending
                 ? "뽑는 중이에요…"
                 : canDraw
                   ? `🎁 모찌 뽑기 (씨앗 ${cost})`
@@ -91,18 +90,17 @@ export function MochiCollectionScreen() {
 
           {seasonalCards.length > 0 && (
             <Card className="flex scroll-mt-4 flex-col gap-3" id="seasonal-cards">
-              <h2 className="font-display text-cocoa">시즌 카드</h2>
-              {activeSeason && (
-                <Button
-                  variant="soft"
-                  className={cn("w-full bg-peach-soft", !canDraw && "opacity-60")}
-                  onClick={() => onDraw(activeSeason.id)}
-                >
-                  {draw.isPending && draw.variables === activeSeason.id
-                    ? "뽑는 중이에요…"
-                    : `${activeSeason.label} 뽑기 (씨앗 ${cost})`}
-                </Button>
-              )}
+              <div>
+                <h2 className="font-display text-cocoa">시즌 카드</h2>
+                {/* 시즌 카드는 위 뽑기에 섞여 나온다 — 버튼을 따로 두지 않는다. 매년 돌아온다. */}
+                <p className="text-sm text-cocoa-soft">
+                  {seasonLabel
+                    ? seasonDone
+                      ? `${seasonLabel} 모찌를 모두 만났어요 ✨`
+                      : `${seasonLabel} 시즌이에요 · 뽑기에서 만날 수 있어요`
+                    : "시즌이 돌아오면 다시 만날 수 있어요"}
+                </p>
+              </div>
               <div className="grid grid-cols-3 gap-3">
                 {seasonalCards.map((card) => (
                   <MochiCardTile
@@ -115,6 +113,7 @@ export function MochiCollectionScreen() {
             </Card>
           )}
 
+          <MochiTable cards={[...cards, ...seasonalCards]} />
           <CompleteGauge have={acquired} total={total} />
 
           <div className="grid grid-cols-3 gap-3">
@@ -134,13 +133,10 @@ export function MochiCollectionScreen() {
       <DrawRevealModal
         result={reveal}
         // 방금 뽑기 후엔 서버가 알려준 잔여 씨앗(seedsLeft)으로 판단 — 캐시 갱신 전 stale 방지.
-        canDrawAgain={
-          (reveal?.seedsLeft ?? seeds) >= cost &&
-          (revealPool === "standard" || revealPool === activeSeason?.id)
-        }
+        canDrawAgain={(reveal?.seedsLeft ?? seeds) >= cost}
         drawing={draw.isPending}
         error={drawError}
-        onDrawAgain={() => onDraw(revealPool)}
+        onDrawAgain={onDraw}
         onClose={() => {
           setReveal(null);
           if (draw.isError) draw.reset();
@@ -204,7 +200,7 @@ function CollectionSkeleton() {
   );
 }
 
-/** 카드 한 칸 — 획득=풀컬러 이미지, 미획득=실루엣 ❓ 티저(등급 톤). */
+/** 카드 한 칸 — 이름과 등급색을 유지하고 획득 시 컬러 그림을 공개한다. */
 function MochiCardTile({ card, onClick }: { card: MochiCardResponse; onClick: () => void }) {
   return (
     <div className="flex flex-col items-center gap-1">
@@ -234,11 +230,11 @@ function MochiCardTile({ card, onClick }: { card: MochiCardResponse; onClick: ()
             )}
           </>
         ) : (
-          <span className="text-3xl text-cocoa-faint">❓</span>
+          <CardSilhouette imageUrl={card.imageUrl} className="size-full" />
         )}
       </button>
       <span className="w-full truncate text-center text-[11px] text-cocoa-soft">
-        {card.acquired ? card.name : "???"}
+        {card.name}
       </span>
     </div>
   );
