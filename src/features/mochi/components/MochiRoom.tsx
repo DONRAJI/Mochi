@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect } from "react";
+import Image from "next/image";
+import { useEffect, useState } from "react";
 import { useMochiStore } from "@/store/mochi";
 import { MochiAvatar } from "@/components/ui/MochiAvatar";
 import { MochiSpeechBubble } from "@/components/ui/MochiSpeechBubble";
@@ -18,6 +19,8 @@ import { isOnboardingComplete } from "../onboarding";
 import { messages } from "@/lib/messages";
 import { kstDayNumber, kstHour, kstWeekday } from "@/lib/kst";
 import { mochiSpeech } from "../speech";
+import { seasonAt } from "../season";
+import { cn } from "@/lib/utils";
 
 /** 기록·뽑기 직후 환호 — 이 순간만은 늘 같은 말로 분명하게. 평소 인사는 speech.ts가 매번 다르게. */
 const CHEER_BUBBLE = "잘 먹었네요! 씨앗이 쑥 자랐어요 🌱";
@@ -30,6 +33,11 @@ export function MochiRoom() {
   const mochiQuery = useMochiState();
   const streakQuery = useStreak();
   const { data: nudge } = useBalanceNudge();
+  const [christmas, setChristmas] = useState(false);
+
+  useEffect(() => {
+    setChristmas(seasonAt() === "christmas");
+  }, []);
 
   const mochi = mochiQuery.data;
 
@@ -87,8 +95,24 @@ export function MochiRoom() {
 
   return (
     <main className="flex flex-col items-center gap-5">
-      <MochiAvatar state={state} priority />
-      <MochiSpeechBubble>{bubble}</MochiSpeechBubble>
+      <div className={cn("relative isolate flex w-full flex-col items-center gap-5", christmas && "px-3 py-3")}>
+        {christmas && (
+          <div className="pointer-events-none absolute inset-0 -z-10 overflow-hidden rounded-mochi-lg bg-winter-spruce">
+            <Image
+              src="/mochi/seasons/christmas/lobby.webp"
+              alt=""
+              fill
+              sizes="(max-width: 448px) 100vw, 448px"
+              className="object-cover"
+              priority
+            />
+          </div>
+        )}
+        <MochiAvatar state={state} priority />
+        <MochiSpeechBubble className={christmas ? "bg-winter-frost text-winter-spruce" : undefined}>
+          {bubble}
+        </MochiSpeechBubble>
+      </div>
 
       {stalled && (
         <RetryNotice
