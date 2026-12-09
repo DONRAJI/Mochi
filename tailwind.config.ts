@@ -20,7 +20,7 @@ const config: Config = {
         mint: { DEFAULT: "#BCEBD3", soft: "#DBF5E7", deep: "#93DBB8" },
         lavender: { DEFAULT: "#DCD2F2", soft: "#ECE6F8", deep: "#C4B5EA" },
         butter: { DEFAULT: "#FCEFC0", soft: "#FEF7DE", deep: "#F4DF96" },
-        winter: { spruce: "#28484C", frost: "#F0F7FA" },
+        winter: { spruce: "#28484C", frost: "#F0F7FA", sky: "#DFEDF6" },
       },
       fontFamily: {
         // 본문 = Gowun Dodum(부드러움), 제목·마스코트 보이스 = Jua(둥글·말랑)

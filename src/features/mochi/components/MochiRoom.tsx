@@ -97,15 +97,16 @@ export function MochiRoom() {
     <main className="flex flex-col items-center gap-5">
       <div className={cn("relative isolate flex w-full flex-col items-center gap-5", christmas && "px-3 py-3")}>
         {christmas && (
-          <div className="pointer-events-none absolute inset-0 -z-10 overflow-hidden rounded-mochi-lg bg-winter-spruce">
+          <div className="pointer-events-none absolute inset-0 -z-10 overflow-hidden rounded-t-mochi-lg bg-winter-sky">
             <Image
-              src="/mochi/seasons/christmas/lobby.webp"
+              src="/mochi/seasons/christmas/lobby-daylight.webp"
               alt=""
               fill
               sizes="(max-width: 448px) 100vw, 448px"
-              className="object-cover"
+              className="object-fill"
               priority
             />
+            <div className="absolute inset-0 bg-gradient-to-b from-transparent from-45% via-cream/20 via-70% to-cream" />
           </div>
         )}
         <MochiAvatar state={state} priority />
