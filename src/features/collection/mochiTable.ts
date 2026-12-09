@@ -27,3 +27,10 @@ export function placeTableCard(seats: (string | null)[], seat: number, cardId: s
   next[seat] = cardId;
   return next;
 }
+
+/** 선택 순서대로 빈 자리를 채우고, 기존에 놓인 모찌의 자리는 유지한다. */
+export function toggleTableCard(seats: (string | null)[], cardId: string) {
+  const previous = seats.indexOf(cardId);
+  const seat = previous >= 0 ? previous : seats.indexOf(null);
+  return placeTableCard(seats, seat, previous >= 0 ? null : cardId);
+}

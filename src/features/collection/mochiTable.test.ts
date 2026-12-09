@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { placeTableCard, readTable } from "./mochiTable";
+import { placeTableCard, readTable, toggleTableCard } from "./mochiTable";
 
 describe("나의 식탁", () => {
   it("모은 카드만 복원하고 중복되거나 손상된 데이터는 비운다", () => {
@@ -12,5 +12,12 @@ describe("나의 식탁", () => {
       .toEqual(["apple", "ramen", null, null]);
     expect(placeTableCard(["ramen", "apple", null, null], 3, "ramen"))
       .toEqual([null, "apple", null, "ramen"]);
+  });
+  it("한 장씩 빈 자리에 넣고 최대 네 장까지 선택한다", () => {
+    const seats = ["apple", "ramen", "milk", null];
+    const full = toggleTableCard(seats, "hot-cocoa");
+    expect(full).toEqual(["apple", "ramen", "milk", "hot-cocoa"]);
+    expect(toggleTableCard(full, "egg")).toEqual(full);
+    expect(toggleTableCard(full, "ramen")).toEqual(["apple", null, "milk", "hot-cocoa"]);
   });
 });
