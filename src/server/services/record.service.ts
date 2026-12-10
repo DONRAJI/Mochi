@@ -5,7 +5,7 @@ import { AppError } from "@/lib/api-response";
 import { messages } from "@/lib/messages";
 import { advanceStreak } from "@/features/record/streak";
 import { estimateSlot } from "@/features/record/slot";
-import { balanceNudge, type Nudge } from "@/features/record/balance";
+import { balanceNudge, mealKcals, mealsPerDay, type Nudge } from "@/features/record/balance";
 import { buildMealHistory, monthsOf, type HistoryMeal } from "@/features/record/history";
 import { mealSeeds, cappedSeedGrant, DRAW_COST } from "@/features/collection/gacha";
 import { discoveryCheckFor } from "@/features/collection/discovery";
@@ -500,22 +500,28 @@ async function computeUserEnergy(
   };
 }
 
+/** 밸런싱 넛지가 보는 기간과 끼니 수. */
+const NUDGE_WINDOW_MS = 14 * 24 * 60 * 60 * 1000;
+const NUDGE_RECENT_MEALS = 9;
+
 /**
  * 밸런싱 넛지 (PRD 11.5) — 최근 끼니 kcal 추세(+opt-in 프로필 TDEE)로 오늘의 부드러운 제안.
  * 과거엔 벌 없음, 미래만 유도. kcal 숫자는 근거로만 쓰고 노출 안 함(불변 #2).
  */
 export async function getBalanceNudge(userId: string): Promise<Nudge> {
-  const [meals, energy] = await Promise.all([
+  const [records, energy] = await Promise.all([
+    // 최근 2주 — 끼니 수 추정(PRD 13.5-1)과 '요 며칠' 추세에 함께 쓴다
     db.mealRecord.findMany({
-      where: { userId, kcal: { not: null } },
+      where: { userId, eatenAt: { gte: new Date(Date.now() - NUDGE_WINDOW_MS) } },
       orderBy: { eatenAt: "desc" },
-      take: 9,
-      select: { kcal: true },
+      take: 120,
+      select: { eatenAt: true, slot: true, kcal: true },
     }),
     computeUserEnergy(userId),
   ]);
-  const kcals = meals.map((m) => m.kcal).filter((k): k is number => k != null);
-  return balanceNudge(kcals, energy?.tdee ?? null);
+  const entries = records.map((r) => ({ eatenAtMs: r.eatenAt.getTime(), slot: r.slot, kcal: r.kcal }));
+  const kcals = mealKcals(entries).slice(0, NUDGE_RECENT_MEALS);
+  return balanceNudge(kcals, energy?.tdee ?? null, mealsPerDay(entries));
 }
 
 /**

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { balanceNudge, dailyBalanceMessage } from "./balance";
+import { balanceNudge, dailyBalanceMessage, mealKcals, mealsPerDay, type MealEntry } from "./balance";
 
 describe("밸런싱 넛지 (PRD 11.5 — 경고 아닌 제안)", () => {
   it("데이터가 적으면 판단하지 않고 응원한다", () => {
@@ -49,5 +49,57 @@ describe("detail 예산 잔여 메시지 (#4 심화)", () => {
     expect(m).toContain("400kcal");
     expect(m).toContain("내일은 가볍게");
     for (const w of ["초과", "경고", "실패", "안 돼"]) expect(m.includes(w)).toBe(false);
+  });
+});
+
+describe("끼니 수 자동 반영 (PRD 13.5-1)", () => {
+  const DAY = 24 * 60 * 60 * 1000;
+  const base = Date.UTC(2026, 11, 1, 3); // 2026-12-01 12:00 KST
+  const at = (day: number, kstHour: number) => base + day * DAY + (kstHour - 12) * 60 * 60 * 1000;
+  const meal = (day: number, slot: MealEntry["slot"], kcal: number | null = 500, hour = 12): MealEntry => ({
+    eatenAtMs: at(day, hour),
+    slot,
+    kcal,
+  });
+
+  it("기록한 날이 적으면 세 끼로 본다", () => {
+    const entries = [0, 1, 2].flatMap((d) => [meal(d, "lunch"), meal(d, "dinner")]);
+    expect(mealsPerDay(entries)).toBe(3);
+  });
+
+  it("하루 두 끼를 꾸준히 기록하면 두 끼로 본다", () => {
+    const entries = [0, 1, 2, 3, 4, 5].flatMap((d) => [meal(d, "lunch"), meal(d, "dinner")]);
+    expect(mealsPerDay(entries)).toBe(2);
+  });
+
+  it("세 끼를 기록하면 세 끼, 간식은 끼니로 세지 않는다", () => {
+    const three = [0, 1, 2, 3, 4].flatMap((d) => [meal(d, "breakfast"), meal(d, "lunch"), meal(d, "dinner")]);
+    expect(mealsPerDay(three)).toBe(3);
+    const twoPlusSnack = [0, 1, 2, 3, 4].flatMap((d) => [meal(d, "lunch"), meal(d, "dinner"), meal(d, "snack")]);
+    expect(mealsPerDay(twoPlusSnack)).toBe(2);
+  });
+
+  it("같은 끼니에 여러 개 기록해도 한 끼로 센다", () => {
+    const entries = [0, 1, 2, 3, 4].flatMap((d) => [meal(d, "lunch"), meal(d, "lunch"), meal(d, "dinner"), meal(d, "dinner")]);
+    expect(mealsPerDay(entries)).toBe(2);
+  });
+
+  it("슬롯이 없는 옛 기록은 한국 시각으로 끼니를 추정한다", () => {
+    const entries = [0, 1, 2, 3, 4].flatMap((d) => [meal(d, null, 500, 12), meal(d, null, 500, 19)]);
+    expect(mealsPerDay(entries)).toBe(2);
+  });
+
+  it("같은 끼니의 kcal은 합치고 최근 끼니부터 돌려준다", () => {
+    const entries = [meal(0, "lunch", 300), meal(0, "lunch", 200), meal(1, "dinner", 700, 19), meal(1, "snack", null, 23)];
+    expect(mealKcals(entries)).toEqual([700, 500]);
+  });
+
+  it("두 끼 먹는 사람의 한 끼는 더 넉넉하게 본다", () => {
+    // TDEE 1800 · 한 끼 평균 750 → 세 끼 기준 690 초과(light), 두 끼 기준 1035 이하(steady)
+    expect(balanceNudge([750, 760, 740], 1800, 3).kind).toBe("light");
+    expect(balanceNudge([750, 760, 740], 1800, 2).kind).toBe("steady");
+    // 프로필이 없을 때도 같은 방향 — 세 끼 600, 두 끼 900
+    expect(balanceNudge([750, 760, 740], null, 3).kind).toBe("light");
+    expect(balanceNudge([750, 760, 740], null, 2).kind).toBe("steady");
   });
 });
