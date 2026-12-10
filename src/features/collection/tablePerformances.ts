@@ -3,8 +3,8 @@ export const TABLE_PERFORMANCES = {
   "hot-cocoa": { durationMs: 4100, label: "핫초코에 담갔다가 놀라서 빼꼼 올라온 모찌" },
   ramen: {
     label: "라멘을 후루룩 먹고 볼에 면 한 가닥이 붙은 모찌",
-    clip: "/mochi/table/ramen-slurp-smooth.webp",
-    clipMs: 4400,
+    clip: "/mochi/table/ramen-slurp.webp",
+    clipMs: 4800,
     poster: "/mochi/table/ramen-cheek.webp",
   },
   hotteok: {
