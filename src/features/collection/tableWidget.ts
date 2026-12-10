@@ -1,4 +1,5 @@
 import { isNativeApp, nativePlatform, nativePlugins } from "@/features/notify/native";
+import { hasTablePerformance, TABLE_PERFORMANCES } from "./tablePerformances";
 
 export const TABLE_WIDGET_URL = "mochi://table";
 let snapshotVersion = 0;
@@ -12,6 +13,24 @@ export async function clearTableWidget() {
   await widget()?.clear();
 }
 
+async function decodeImage(src: string) {
+  const image = new Image();
+  image.src = src;
+  await image.decode();
+  return image;
+}
+
+async function widgetSeatImage(url: string | null) {
+  if (!url) return null;
+  const match = /^\/mochi-cards\/([a-z0-9-]+)\.webp$/.exec(url);
+  if (!match) return null;
+  const id = match[1];
+  const scene = hasTablePerformance(id) ? TABLE_PERFORMANCES[id] : null;
+  return scene && "poster" in scene
+    ? decodeImage(scene.poster).catch(() => decodeImage(url))
+    : decodeImage(url);
+}
+
 /** 안드로이드 홈 화면에는 선택한 모찌 그림만 공유한다. */
 export async function syncTableWidget(seats: (string | null)[], signal: AbortSignal) {
   const target = widget();
@@ -22,13 +41,7 @@ export async function syncTableWidget(seats: (string | null)[], signal: AbortSig
     return;
   }
 
-  const art = await Promise.all(seats.map(async (url) => {
-    if (!url || !/^\/mochi-cards\/[a-z0-9-]+\.webp$/.test(url)) return null;
-    const image = new Image();
-    image.src = url;
-    await image.decode();
-    return image;
-  }));
+  const art = await Promise.all(seats.map(widgetSeatImage));
   if (signal.aborted || version !== snapshotVersion) return;
 
   const canvas = document.createElement("canvas");
