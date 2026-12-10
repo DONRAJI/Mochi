@@ -5,6 +5,7 @@ import { motion } from "framer-motion";
 import { useEffect, useState } from "react";
 import type { MochiCardResponse } from "../types";
 import { TABLE_PERFORMANCES, type TablePerformer, type TableScene } from "../tablePerformances";
+import { TableClipPlayer } from "./TableClipPlayer";
 
 const ASSETS = "/mochi/table/";
 const appleTiming = {
@@ -176,7 +177,8 @@ export function TablePerformance({
     <div className="absolute inset-0 z-10 flex flex-col items-center overflow-hidden rounded-mochi bg-peach-soft px-2 pb-2 pt-1">
       <div role="img" aria-label={scene.label}
         className="flex min-h-0 w-full flex-1 justify-center">
-        {"atlas" in scene ? <TableScenePlayer scene={scene} imageUrl={card.imageUrl} still={still} stop={stop} />
+        {"clip" in scene ? <TableClipPlayer key={String(still)} scene={scene} imageUrl={card.imageUrl} still={still} stop={stop} />
+          : "atlas" in scene ? <TableScenePlayer scene={scene} imageUrl={card.imageUrl} still={still} stop={stop} />
           : id === "apple" ? <AppleToss still={still} />
             : <CocoaDive still={still} imageUrl={card.imageUrl} />}
       </div>
