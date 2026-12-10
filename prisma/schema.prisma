@@ -419,9 +419,12 @@ model MealRecord {
   photoUrl String?   @map("photo_url") // 외부 스토리지 경로 (security.md §6)
   memo     String?
   eatenAt  DateTime  @default(now()) @map("eaten_at")
+  /// 묶음 기록의 재시도 중복 방지 키(묶음의 첫 항목에만) — 같은 저장 요청은 한 번만 처리(PRD 13.5-2)
+  requestKey String? @map("request_key")
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
+  @@unique([userId, requestKey])
   @@index([userId])
   @@map("meal_records")
 }

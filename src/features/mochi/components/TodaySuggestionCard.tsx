@@ -7,6 +7,7 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { useRecommendations } from "@/features/recommend/hooks/useRecommend";
 import type { RecommendationResponse } from "@/features/recommend/types";
 import { PORTION_LABEL } from "@/lib/portion";
+import { useMealCombos } from "@/features/record/hooks/useRecord";
 
 const TONES = ["bg-peach-soft", "bg-mint-soft", "bg-lavender-soft"] as const;
 
@@ -21,12 +22,15 @@ function hintFor(r: RecommendationResponse): string {
 export function TodaySuggestionCard() {
   const { data, isPending } = useRecommendations("cook");
   const top = (data ?? []).slice(0, 3);
+  // 다시 먹을 한 끼가 위에 있으면 이건 '새 메뉴' 자리 — 기록이 없는 사람에겐 첫 제안(PRD 13.5-2).
+  const { data: combos } = useMealCombos();
+  const title = combos && combos.length > 0 ? "새로운 걸 먹고 싶다면" : "오늘의 제안";
 
   // 불러오는 동안에도 자리를 잡아둔다 — 제안이 나중에 끼어들며 아래 내용을 밀어내지 않게.
   if (isPending) {
     return (
       <section className="w-full">
-        <p className="mb-2 text-sm text-cocoa-faint">오늘의 제안</p>
+        <p className="mb-2 text-sm text-cocoa-faint">{title}</p>
         <div className="flex gap-3 overflow-hidden pb-1">
           <Skeleton className="h-[88px] min-w-[78%] rounded-mochi" />
         </div>
@@ -38,7 +42,7 @@ export function TodaySuggestionCard() {
 
   return (
     <section className="w-full">
-      <p className="mb-2 text-sm text-cocoa-faint">오늘의 제안</p>
+      <p className="mb-2 text-sm text-cocoa-faint">{title}</p>
       <div className="flex gap-3 overflow-x-auto pb-1">
         {top.map((r, i) => (
           <Link key={r.id} href={`/meals?open=${encodeURIComponent(r.id)}`} className="min-w-[78%]">

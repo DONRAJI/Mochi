@@ -9,7 +9,7 @@ import {
 } from "@tanstack/react-query";
 import * as planApi from "../api/plan.api";
 import { weekDates } from "../week";
-import type { AddPlanRequest, MovePlanRequest, PlannedMealResponse } from "../plan";
+import type { AddPlanRequest, AddPlansRequest, MovePlanRequest, PlannedMealResponse } from "../plan";
 import { makeTempCanceller } from "@/lib/optimistic-temp";
 import { useMealRecorded } from "@/features/record/hooks/useRecord";
 
@@ -156,6 +156,35 @@ export function useEatPlan() {
     onError: (_e, _id, ctx) => rollbackPlan(qc, ctx?.prev),
     onSuccess,
     onSettled: () => settlePlanIfLast(qc), // 계획(plan)은 가드로 — 다른 도메인은 위 onSuccess에서
+  });
+}
+
+/** 같은 끼니로 묶인 오늘 계획들을 '먹었어요' 한 번에(홈 오늘 계획 한 줄, PRD 13.5-2). */
+export function useEatPlans() {
+  const qc = useQueryClient();
+  const onSuccess = useMealRecorded();
+  return useMutation({
+    mutationKey: planMutationKey,
+    mutationFn: (ids: string[]) => planApi.eatPlans(ids),
+    onMutate: async (ids) => {
+      const prev = await snapshotPlan(qc);
+      const set = new Set(ids);
+      patchPlan(qc, (list) => list.map((m) => (set.has(m.id) ? { ...m, eaten: true } : m)));
+      return { prev };
+    },
+    onError: (_e, _ids, ctx) => rollbackPlan(qc, ctx?.prev),
+    onSuccess,
+    onSettled: () => settlePlanIfLast(qc),
+  });
+}
+
+/** 다시 먹을 한 끼를 오늘 계획에 담기 — 서버가 한 번에 만들고 끝나면 다시 읽는다. */
+export function useAddPlans() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationKey: planMutationKey,
+    mutationFn: (input: AddPlansRequest) => planApi.addPlans(input),
+    onSettled: () => settlePlanIfLast(qc),
   });
 }
 

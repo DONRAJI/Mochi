@@ -9,7 +9,7 @@ import { balanceNudge, mealKcals, mealsPerDay, type Nudge } from "@/features/rec
 import { buildMealHistory, monthsOf, type HistoryMeal } from "@/features/record/history";
 import { mealSeeds, cappedSeedGrant, DRAW_COST } from "@/features/collection/gacha";
 import { discoveryCheckFor } from "@/features/collection/discovery";
-import { rankFrequentMeals, type FrequentMeal } from "@/features/record/frequent";
+import { rankRecentCombos, type MealCombo } from "@/features/record/frequent";
 import { kstDayKey, kstDayStart, kstMonthRange } from "@/lib/kst";
 import { isWeightStale } from "@/features/record/weightFreshness";
 import {
@@ -20,6 +20,8 @@ import {
 } from "@/features/record/energy";
 import type {
   MarkMealRequest,
+  MarkMealsRequest,
+  MealBatchResponse,
   MealRecordResponse,
   MealSlot,
   ProfileRequest,
@@ -63,142 +65,255 @@ export async function markMealEaten(
   photoUrl?: string, // 사진 한 장 기록(PRD 8-3) — 스토리지 경로. 일반 '먹었어요'는 undefined.
 ): Promise<MealRecordResponse> {
   const now = new Date();
+  return db.$transaction((tx) => recordMealTx(tx, userId, input, now, { photoUrl }));
+}
+
+/**
+ * 한 끼 기록의 본체 — 호출하는 쪽의 트랜잭션 안에서 돈다. 묶음 기록·계획 먹기가 여러 항목과
+ * '먹음' 표시를 한 트랜잭션에 넣으려고 분리했다(PRD 13.5-2): 중간에 실패하면 전부 함께 되돌아간다.
+ */
+export async function recordMealTx(
+  tx: Prisma.TransactionClient,
+  userId: string,
+  input: MarkMealRequest,
+  now: Date,
+  opts: { photoUrl?: string; requestKey?: string } = {},
+): Promise<MealRecordResponse> {
+  const { photoUrl, requestKey } = opts;
   const slot: MealSlot = input.slot ?? estimateSlot(now);
-
-  return db.$transaction(async (tx) => {
-    // 카탈로그 항목은 서버가 kcal을 조회하고, 직접 입력은 사용자가 아는 값만 받는다(선택).
-    // 음식 사전(foodId)에서 고른 건 사전의 이름·대표 1인분 kcal을 서버가 붙인다 — 클라가 보낸 kcal은
-    // 믿지 않고, 숫자를 숨기는(cozy) 사용자의 기록도 정확해진다. 사전이 재적재돼 못 찾으면 title로 남는다.
-    const food =
-      !input.refId && input.foodId
-        ? await tx.foodNutrition.findUnique({
-            where: { id: input.foodId },
-            select: { name: true, kcal: true },
-          })
-        : null;
-    const kcal = input.refId
-      ? await lookupKcal(tx, input.mode, input.refId)
-      : (food?.kcal ?? input.kcal ?? null);
-    const record = await tx.mealRecord.create({
-      data: {
-        userId,
-        mode: input.mode,
-        slot,
-        refId: input.refId,
-        // 카탈로그 항목이면 이름은 카탈로그에서 읽으므로 저장하지 않는다(스냅샷 중복 방지).
-        title: input.refId ? null : (food?.name ?? input.title ?? null),
-        kcal,
-        memo: input.memo,
-        photoUrl,
-      },
-    });
-
-    // 스트릭 + 보호권 (#9): 연속이면 +1, 빠지면 보호권이 막아주고, 없으면 오늘의 1부터 새 시작.
-    const streak = await tx.streak.findUnique({ where: { userId } });
-    const s = advanceStreak(
-      { count: streak?.count ?? 0, shieldCount: streak?.shieldCount ?? 1 },
-      streak?.lastCheckedAt ?? now,
-      now,
-    );
-    if (streak) {
-      await tx.streak.update({
-        where: { userId },
-        data: { count: s.count, shieldCount: s.shieldCount, lastCheckedAt: now },
-      });
-    } else {
-      await tx.streak.create({
-        data: { userId, count: s.count, shieldCount: s.shieldCount, lastCheckedAt: now },
-      });
-    }
-
-    // 첫 발견(씨앗 +1) — 카탈로그는 아래 도감 적립으로, 외식 메뉴·음식 이름은 예전 기록 유무로(discovery.ts).
-    // 방금 만든 이 기록은 빼고 찾는다.
-    const discovery = discoveryCheckFor({
+  // 카탈로그 항목은 서버가 kcal을 조회하고, 직접 입력은 사용자가 아는 값만 받는다(선택).
+  // 음식 사전(foodId)에서 고른 건 사전의 이름·대표 1인분 kcal을 서버가 붙인다 — 클라가 보낸 kcal은
+  // 믿지 않고, 숫자를 숨기는(cozy) 사용자의 기록도 정확해진다. 사전이 재적재돼 못 찾으면 title로 남는다.
+  const food =
+    !input.refId && input.foodId
+      ? await tx.foodNutrition.findUnique({
+          where: { id: input.foodId },
+          select: { name: true, kcal: true },
+        })
+      : null;
+  const kcal = input.refId
+    ? await lookupKcal(tx, input.mode, input.refId)
+    : (food?.kcal ?? input.kcal ?? null);
+  const record = await tx.mealRecord.create({
+    data: {
+      userId,
       mode: input.mode,
-      refId: input.refId,
-      name: food?.name ?? input.title,
-    });
-    let firstFood = false;
-    if (discovery?.kind === "menu" || discovery?.kind === "name") {
-      const before = await tx.mealRecord.findFirst({
-        where: {
-          userId,
-          id: { not: record.id },
-          ...(discovery.kind === "menu"
-            ? { mode: "eatout", refId: discovery.refId }
-            : { refId: null, title: { equals: discovery.name, mode: "insensitive" } }),
-        },
-        select: { id: true },
-      });
-      firstFood = before == null;
-    }
-
-    // 도감 적립 — 중복(이미 가진 카드)이면 추가 없음
-    let cardAcquired = false;
-    const type = collectionTypeFor(input.mode);
-    if (type && input.refId) {
-      const existing = await tx.collectionEntry.findUnique({
-        where: { userId_type_refId: { userId, type, refId: input.refId } },
-      });
-      if (!existing) {
-        await tx.collectionEntry.create({
-          data: { userId, type, refId: input.refId, rarity: input.rarity },
-        });
-        cardAcquired = true;
-      }
-    }
-
-    // 뽑기 재화(씨앗) 적립 (PRD 12.2) — 건강 행동으로만. 첫 발견·스트릭 이어감 보너스.
-    const streakAdvanced = s.count > (streak?.count ?? 0);
-    const today = kstDayKey(now.getTime());
-    const acct = await tx.user.findUnique({
-      where: { id: userId },
-      select: { seedDay: true, seedsToday: true, seedSlots: true },
-    });
-    const sameDay = acct?.seedDay === today;
-    // 오늘 base 씨앗을 이미 준 슬롯들 — 삭제해도 안 지워지니 재등록엔 base가 안 나온다(farming 차단).
-    const grantedSlots = new Set(
-      sameDay && acct?.seedSlots ? acct.seedSlots.split(",").filter(Boolean) : [],
-    );
-    const firstMealForSlot = !grantedSlots.has(slot);
-    const want = mealSeeds({
-      firstMealForSlot,
-      firstDiscovery: cardAcquired || firstFood,
-      streakAdvanced,
-      streakCount: s.count,
-    });
-    // 일일 상한도 backstop으로 유지. seedsToday는 삭제해도 안 줄어드는 그날 누적치.
-    const usedToday = sameDay ? (acct?.seedsToday ?? 0) : 0;
-    const seedsEarned = cappedSeedGrant(want, usedToday);
-    grantedSlots.add(slot); // 이 슬롯은 오늘 사용됨 → 이후 같은 슬롯 재등록은 base 0
-    const updated = await tx.user.update({
-      where: { id: userId },
-      data: {
-        mochiSeeds: { increment: seedsEarned },
-        seedDay: today,
-        seedsToday: usedToday + seedsEarned,
-        seedSlots: [...grantedSlots].join(","),
-      },
-      select: { mochiSeeds: true },
-    });
-
-    // 모찌 cheer 반응 — 응답으로만 전한다.
-    // MochiProfile 테이블에 쓰던 upsert는 제거했다: 읽는 곳이 한 군데도 없었고(getMochiState는
-    // 시간대·오늘 기록·카드 수로 매번 파생 계산), 트랜잭션에 쓰기만 하나 더 붙던 죽은 코드였다.
-    const mochiState: MochiState = "cheer";
-
-    return {
-      recordId: record.id,
-      mochiState,
       slot,
-      streakCount: s.count,
-      cardAcquired,
-      shieldUsed: s.shieldUsed,
-      seedsEarned,
-      seedsToDraw: Math.max(0, DRAW_COST - updated.mochiSeeds),
-      canDraw: updated.mochiSeeds >= DRAW_COST, // 기록→뽑기 브릿지 — 뽑기 가능 여부는 서버가 결정
-    };
+      refId: input.refId,
+      // 카탈로그 항목이면 이름은 카탈로그에서 읽으므로 저장하지 않는다(스냅샷 중복 방지).
+      title: input.refId ? null : (food?.name ?? input.title ?? null),
+      kcal,
+      memo: input.memo,
+      photoUrl,
+      requestKey,
+      eatenAt: now,
+    },
   });
+
+  // 스트릭 + 보호권 (#9): 연속이면 +1, 빠지면 보호권이 막아주고, 없으면 오늘의 1부터 새 시작.
+  const streak = await tx.streak.findUnique({ where: { userId } });
+  const s = advanceStreak(
+    { count: streak?.count ?? 0, shieldCount: streak?.shieldCount ?? 1 },
+    streak?.lastCheckedAt ?? now,
+    now,
+  );
+  if (streak) {
+    await tx.streak.update({
+      where: { userId },
+      data: { count: s.count, shieldCount: s.shieldCount, lastCheckedAt: now },
+    });
+  } else {
+    await tx.streak.create({
+      data: { userId, count: s.count, shieldCount: s.shieldCount, lastCheckedAt: now },
+    });
+  }
+
+  // 첫 발견(씨앗 +1) — 카탈로그는 아래 도감 적립으로, 외식 메뉴·음식 이름은 예전 기록 유무로(discovery.ts).
+  // 방금 만든 이 기록은 빼고 찾는다.
+  const discovery = discoveryCheckFor({
+    mode: input.mode,
+    refId: input.refId,
+    name: food?.name ?? input.title,
+  });
+  let firstFood = false;
+  if (discovery?.kind === "menu" || discovery?.kind === "name") {
+    const before = await tx.mealRecord.findFirst({
+      where: {
+        userId,
+        id: { not: record.id },
+        ...(discovery.kind === "menu"
+          ? { mode: "eatout", refId: discovery.refId }
+          : { refId: null, title: { equals: discovery.name, mode: "insensitive" } }),
+      },
+      select: { id: true },
+    });
+    firstFood = before == null;
+  }
+
+  // 도감 적립 — 중복(이미 가진 카드)이면 추가 없음
+  let cardAcquired = false;
+  const type = collectionTypeFor(input.mode);
+  if (type && input.refId) {
+    const existing = await tx.collectionEntry.findUnique({
+      where: { userId_type_refId: { userId, type, refId: input.refId } },
+    });
+    if (!existing) {
+      await tx.collectionEntry.create({
+        data: { userId, type, refId: input.refId, rarity: input.rarity },
+      });
+      cardAcquired = true;
+    }
+  }
+
+  // 뽑기 재화(씨앗) 적립 (PRD 12.2) — 건강 행동으로만. 첫 발견·스트릭 이어감 보너스.
+  const streakAdvanced = s.count > (streak?.count ?? 0);
+  const today = kstDayKey(now.getTime());
+  const acct = await tx.user.findUnique({
+    where: { id: userId },
+    select: { seedDay: true, seedsToday: true, seedSlots: true },
+  });
+  const sameDay = acct?.seedDay === today;
+  // 오늘 base 씨앗을 이미 준 슬롯들 — 삭제해도 안 지워지니 재등록엔 base가 안 나온다(farming 차단).
+  const grantedSlots = new Set(
+    sameDay && acct?.seedSlots ? acct.seedSlots.split(",").filter(Boolean) : [],
+  );
+  const firstMealForSlot = !grantedSlots.has(slot);
+  const want = mealSeeds({
+    firstMealForSlot,
+    firstDiscovery: cardAcquired || firstFood,
+    streakAdvanced,
+    streakCount: s.count,
+  });
+  // 일일 상한도 backstop으로 유지. seedsToday는 삭제해도 안 줄어드는 그날 누적치.
+  const usedToday = sameDay ? (acct?.seedsToday ?? 0) : 0;
+  const seedsEarned = cappedSeedGrant(want, usedToday);
+  grantedSlots.add(slot); // 이 슬롯은 오늘 사용됨 → 이후 같은 슬롯 재등록은 base 0
+  const updated = await tx.user.update({
+    where: { id: userId },
+    data: {
+      mochiSeeds: { increment: seedsEarned },
+      seedDay: today,
+      seedsToday: usedToday + seedsEarned,
+      seedSlots: [...grantedSlots].join(","),
+    },
+    select: { mochiSeeds: true },
+  });
+
+  // 모찌 cheer 반응 — 응답으로만 전한다.
+  // MochiProfile 테이블에 쓰던 upsert는 제거했다: 읽는 곳이 한 군데도 없었고(getMochiState는
+  // 시간대·오늘 기록·카드 수로 매번 파생 계산), 트랜잭션에 쓰기만 하나 더 붙던 죽은 코드였다.
+  const mochiState: MochiState = "cheer";
+
+  return {
+    recordId: record.id,
+    mochiState,
+    slot,
+    streakCount: s.count,
+    cardAcquired,
+    shieldUsed: s.shieldUsed,
+    seedsEarned,
+    seedsToDraw: Math.max(0, DRAW_COST - updated.mochiSeeds),
+    canDraw: updated.mochiSeeds >= DRAW_COST, // 기록→뽑기 브릿지 — 뽑기 가능 여부는 서버가 결정
+  };
+}
+
+/** 묶음 기록 트랜잭션 — 항목이 여러 개라 원격 DB 왕복이 늘어 기본 5초보다 넉넉히. */
+export const BATCH_TX_OPTIONS = { maxWait: 10_000, timeout: 20_000 } as const;
+
+/**
+ * 여러 항목을 **같은 트랜잭션에서** 차례로 기록하고 응답을 합친다(PRD 13.5-2).
+ * 씨앗은 recordMealTx의 규칙 그대로 — 같은 끼니의 첫 기록에만 기본 1개라, 조합을 한 번에 담아도
+ * 따로 남긴 것과 같다. requestKey는 첫 항목에만 붙인다(유니크 — 재시도 중복 방지).
+ */
+export async function recordMealsTx(
+  tx: Prisma.TransactionClient,
+  userId: string,
+  items: MarkMealRequest[],
+  now: Date,
+  requestKey?: string,
+): Promise<MealBatchResponse> {
+  const results: MealRecordResponse[] = [];
+  for (const [i, item] of items.entries()) {
+    results.push(await recordMealTx(tx, userId, item, now, { requestKey: i === 0 ? requestKey : undefined }));
+  }
+  const first = results[0];
+  const last = results[results.length - 1];
+  return {
+    ...last,
+    recordId: first.recordId,
+    slot: first.slot,
+    recordIds: results.map((r) => r.recordId),
+    seedsEarned: results.reduce((sum, r) => sum + r.seedsEarned, 0),
+    cardAcquired: results.some((r) => r.cardAcquired),
+    shieldUsed: results.some((r) => r.shieldUsed),
+    replayed: false,
+  };
+}
+
+/** 같은 요청 키로 이미 저장된 묶음 — 새로 기록하지 않고 그때 남긴 기록과 지금 씨앗 상태를 돌려준다. */
+async function findMealReplay(userId: string, requestKey: string): Promise<MealBatchResponse | null> {
+  const first = await db.mealRecord.findUnique({
+    where: { userId_requestKey: { userId, requestKey } },
+    select: { id: true, slot: true, eatenAt: true },
+  });
+  if (!first) return null;
+  // 한 묶음은 같은 시각으로 기록된다(recordMealsTx가 now 하나를 쓴다).
+  const [siblings, user, streak] = await Promise.all([
+    db.mealRecord.findMany({
+      where: { userId, eatenAt: first.eatenAt },
+      orderBy: { id: "asc" },
+      select: { id: true },
+    }),
+    db.user.findUnique({ where: { id: userId }, select: { mochiSeeds: true } }),
+    db.streak.findUnique({ where: { userId } }),
+  ]);
+  const seeds = user?.mochiSeeds ?? 0;
+  const others = siblings.map((r) => r.id).filter((id) => id !== first.id);
+  return {
+    recordId: first.id,
+    recordIds: [first.id, ...others],
+    mochiState: "cheer",
+    slot: (first.slot as MealSlot | null) ?? estimateSlot(first.eatenAt),
+    streakCount: streak?.count ?? 0,
+    cardAcquired: false,
+    shieldUsed: false,
+    seedsEarned: 0,
+    seedsToDraw: Math.max(0, DRAW_COST - seeds),
+    canDraw: seeds >= DRAW_COST,
+    replayed: true,
+  };
+}
+
+function isUniqueViolation(error: unknown): boolean {
+  return typeof error === "object" && error !== null && (error as { code?: unknown }).code === "P2002";
+}
+
+/**
+ * '다시 먹을 한 끼'를 지금 먹었어요 — 항목 전부가 한 끼로 한 번에 남거나, 하나도 안 남는다.
+ * 같은 requestKey는 한 번만 처리한다: 응답을 못 받은 폰이 다시 보내도 기록·씨앗이 늘지 않는다.
+ */
+export async function markMealsEaten(userId: string, input: MarkMealsRequest): Promise<MealBatchResponse> {
+  const done = await findMealReplay(userId, input.requestKey);
+  if (done) return done;
+  const now = new Date();
+  const items: MarkMealRequest[] = input.items.map((item) => ({
+    ...item,
+    slot: input.slot,
+    rarity: "common",
+  }));
+  try {
+    return await db.$transaction(
+      (tx) => recordMealsTx(tx, userId, items, now, input.requestKey),
+      BATCH_TX_OPTIONS,
+    );
+  } catch (error) {
+    // 같은 키의 요청 둘이 동시에 들어와 다른 쪽이 먼저 저장했다 — 그 결과를 돌려준다.
+    if (isUniqueViolation(error)) {
+      const replay = await findMealReplay(userId, input.requestKey);
+      if (replay) return replay;
+    }
+    throw error;
+  }
 }
 
 /** 오늘(KST 자정 이후) 먹은 끼니 — 마이 '오늘의 기록' 스트립. 이른 순. detail이면 kcal 포함(#4). */
@@ -365,20 +480,22 @@ export async function listMealHistory(
  * 자주 먹은 것 (홈 '또 먹었어요' 한 번 탭 기록). 최근 기록에서 많이 먹은 순으로 몇 개.
  * 카탈로그 항목은 이름을 해석해 붙인다 — 이름이 있어야 다시 기록할 수 있다(frequent.ts).
  */
-export async function listFrequentMeals(userId: string, limit = 3): Promise<FrequentMeal[]> {
+/** 다시 먹을 한 끼 — 최근 기록을 끼니 단위 조합으로(PRD 13.5-2). 홈 '다음 한 끼'. */
+export async function listMealCombos(userId: string, limit = 3): Promise<MealCombo[]> {
   const since = new Date(Date.now() - 60 * 86_400_000);
   const rows = await db.mealRecord.findMany({
     where: { userId, eatenAt: { gte: since } },
     orderBy: { eatenAt: "desc" },
-    take: 200,
-    select: { mode: true, refId: true, title: true, eatenAt: true },
+    take: 300,
+    select: { mode: true, refId: true, title: true, slot: true, eatenAt: true },
   });
   const titles = await resolveMealTitles(rows);
-  return rankFrequentMeals(
+  return rankRecentCombos(
     rows.map((r) => ({
       mode: r.mode,
       refId: r.refId,
       title: (r.refId ? titles.get(r.refId) : r.title) ?? null,
+      slot: r.slot,
       eatenAt: r.eatenAt.toISOString(),
     })),
     limit,

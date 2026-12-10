@@ -4,8 +4,8 @@ import type {
   SavePresetRequest,
   ApplyPresetResult,
 } from "../preset";
-import type { AddPlanRequest, MovePlanRequest, PlannedMealResponse } from "../plan";
-import type { MealRecordResponse } from "@/features/record/types";
+import type { AddPlanRequest, AddPlansRequest, MovePlanRequest, PlannedMealResponse } from "../plan";
+import type { MealBatchResponse, MealRecordResponse } from "@/features/record/types";
 
 export function fetchPlan(from: string, to: string): Promise<PlannedMealResponse[]> {
   return fetcher<PlannedMealResponse[]>(`/api/recommend/plan?from=${from}&to=${to}`);
@@ -33,6 +33,22 @@ export function eatPlan(id: string): Promise<MealRecordResponse> {
   return fetcher<MealRecordResponse>(`/api/recommend/plan/${id}/eat`, {
     method: "POST",
     body: JSON.stringify({}),
+  });
+}
+
+/** 같은 끼니로 묶인 오늘 계획들을 '먹었어요' 한 번에 — 전부 남거나 하나도 안 남는다. */
+export function eatPlans(ids: string[]): Promise<MealBatchResponse> {
+  return fetcher<MealBatchResponse>("/api/recommend/plan/eat", {
+    method: "POST",
+    body: JSON.stringify({ ids }),
+  });
+}
+
+/** 다시 먹을 한 끼를 오늘 계획의 한 끼니에 한 번에 담기. */
+export function addPlans(input: AddPlansRequest): Promise<PlannedMealResponse[]> {
+  return fetcher<PlannedMealResponse[]>("/api/recommend/plan/batch", {
+    method: "POST",
+    body: JSON.stringify(input),
   });
 }
 

@@ -1,6 +1,6 @@
 import "server-only";
 import { db } from "@/server/db";
-import { markMealEaten } from "./record.service";
+import { BATCH_TX_OPTIONS, recordMealsTx } from "./record.service";
 import { getRecommendations } from "./recommend.service";
 import { AppError } from "@/lib/api-response";
 import { kstDayKey } from "@/lib/kst";
@@ -9,6 +9,7 @@ import { AUTO_FILL_POOL, pickAutoFillRecipes } from "@/features/recommend/autoFi
 import { messages } from "@/lib/messages";
 import type {
   AddPlanRequest,
+  AddPlansRequest,
   MovePlanRequest,
   PlannedMealResponse,
 } from "@/features/recommend/plan";
@@ -22,7 +23,7 @@ import {
   type PresetResponse,
 } from "@/features/recommend/preset";
 import type { MealMode } from "@/features/recommend/types";
-import type { MealRecordResponse, MealSlot } from "@/features/record/types";
+import type { MealBatchResponse, MealRecordResponse, MealSlot } from "@/features/record/types";
 
 /**
  * 주간 식단 계획 (PRD 4.3·5.3). record(과거)와 대칭인 미래 끼니.
@@ -151,38 +152,77 @@ export async function removePlan(userId: string, id: string): Promise<void> {
 
 /** 계획한 끼니를 '먹었어요' → 기존 기록 루프(스트릭·도감·모찌) + 계획을 완료 처리. */
 export async function eatPlan(userId: string, id: string): Promise<MealRecordResponse> {
-  const plan = await db.plannedMeal.findUnique({ where: { id } });
-  if (!plan || plan.userId !== userId) {
+  return eatPlans(userId, [id]);
+}
+
+/**
+ * 같은 끼니로 묶인 계획들을 '먹었어요' 한 번으로(PRD 13.5-2) — 홈의 오늘 계획 한 줄.
+ *
+ * '먹음' 표시·식사 기록·씨앗이 **한 트랜잭션**이다: 두 번째 음식에서 실패하면 첫 음식 기록도, 먹음 표시도,
+ * 씨앗도 함께 되돌아간다. 예전엔 먹음 표시와 기록이 따로라 실패 시 표시를 손으로 되돌렸다.
+ * 이미 먹은 항목은 건너뛰고 남은 것만 기록한다. 각 항목의 '먹음' 표시는 조건부(eaten=false)라,
+ * 같은 요청이 동시에 두 번 와도 뒤의 것은 앞의 커밋을 기다렸다가 아무것도 못 가져간다.
+ */
+export async function eatPlans(userId: string, ids: string[]): Promise<MealBatchResponse> {
+  const unique = [...new Set(ids)];
+  const plans = await db.plannedMeal.findMany({ where: { id: { in: unique } } });
+  if (plans.length !== unique.length || plans.some((p) => p.userId !== userId)) {
     throw new AppError("FORBIDDEN", messages.error.FORBIDDEN, 403);
   }
   // 기록은 늘 누른 시각(오늘)으로 남는다 — 목요일 계획을 수요일에 '먹었어요'하면 기록은 수요일인데
   // 달력은 목요일에 '먹음 ✓'이 붙어 어긋났다. 오늘(한국 날짜) 계획만 받는다(화면도 오늘 칸에만 버튼).
-  if (plan.date.toISOString().slice(0, 10) !== kstDayKey()) {
+  const today = kstDayKey();
+  if (plans.some((p) => p.date.toISOString().slice(0, 10) !== today)) {
     throw new AppError("VALIDATION", "오늘 식단만 '먹었어요'로 남길 수 있어요 🙂", 400);
   }
-  // 먼저 '먹음'으로 조건부 표시 — 예전엔 기록부터 남기고 표시해서, 두 번 누르거나 이미 먹은 계획을
-  // 다시 누르면 같은 끼니가 두 번 기록됐다.
-  const claimed = await db.plannedMeal.updateMany({
-    where: { id, userId, eaten: false },
-    data: { eaten: true },
+  const order = new Map(unique.map((id, i) => [id, i]));
+  plans.sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
+
+  const now = new Date();
+  return db.$transaction(async (tx) => {
+    const claimed: typeof plans = [];
+    for (const plan of plans) {
+      const res = await tx.plannedMeal.updateMany({
+        where: { id: plan.id, userId, eaten: false },
+        data: { eaten: true },
+      });
+      if (res.count === 1) claimed.push(plan);
+    }
+    if (claimed.length === 0) {
+      throw new AppError("VALIDATION", "이미 먹었어요로 남겨둔 끼니예요 🙂", 409);
+    }
+    return recordMealsTx(
+      tx,
+      userId,
+      claimed.map((plan) => ({
+        mode: plan.mode,
+        slot: plan.slot ?? undefined,
+        refId: plan.refId ?? undefined,
+        // 카탈로그 밖에서 담은 계획은 refId가 없다 — 이름을 넘기지 않으면 이름 없는 기록이 됐다.
+        title: plan.refId ? undefined : plan.title,
+        rarity: "common" as const,
+      })),
+      now,
+    );
+  }, BATCH_TX_OPTIONS);
+}
+
+/**
+ * '다시 먹을 한 끼'를 오늘 계획에 담기 — 여러 항목을 같은 날·같은 끼니로 한 번에(전부 담기거나 하나도 안 담김).
+ * 같은 끼니에 이미 있던 계획과는 화면에서 한 줄로 묶인다(담기 전에 화면이 미리 알려준다).
+ */
+export async function addPlans(userId: string, input: AddPlansRequest): Promise<PlannedMealResponse[]> {
+  const rows = await db.plannedMeal.createManyAndReturn({
+    data: input.items.map((item) => ({
+      userId,
+      date: new Date(input.date),
+      slot: input.slot,
+      mode: item.mode,
+      refId: item.refId,
+      title: item.title,
+    })),
   });
-  if (claimed.count === 0) {
-    throw new AppError("VALIDATION", "이미 먹었어요로 남겨둔 끼니예요 🙂", 409);
-  }
-  try {
-    return await markMealEaten(userId, {
-      mode: plan.mode,
-      slot: plan.slot ?? undefined,
-      refId: plan.refId ?? undefined,
-      // 카탈로그 밖에서 담은 계획은 refId가 없다 — 이름을 넘기지 않으면 이름 없는 기록이 됐다.
-      title: plan.refId ? undefined : plan.title,
-      rarity: "common",
-    });
-  } catch (error) {
-    // 기록이 안 남았으면 '먹음' 표시도 되돌린다(다시 누를 수 있게).
-    await db.plannedMeal.update({ where: { id }, data: { eaten: false } }).catch(() => {});
-    throw error;
-  }
+  return rows.map(toPlan);
 }
 
 // ── 주간 프리셋 (매주 비슷하게 먹는 사람이 한 주치를 저장해 반복 적용) ──────────────

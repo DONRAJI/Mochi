@@ -14,21 +14,34 @@ import {
   addWeight,
   recordPhoto,
   fetchMealHistory,
-  fetchFrequentMeals,
+  fetchMealCombos,
+  markMealsEaten,
 } from "../api/record.api";
 import { useMochiStore } from "@/store/mochi";
 import { useMe } from "@/features/auth/hooks/useAuth";
 import { estimateSlot } from "../slot";
-import type { MarkMealRequest, MealSeedProgress, MealSlot, ProfileRequest } from "../types";
+import type { MarkMealRequest, MarkMealsRequest, MealSeedProgress, MealSlot, ProfileRequest } from "../types";
 
 /** queryKey ["record","streak"] — 먹었어요 시 함께 갱신. */
 export function useStreak() {
   return useQuery({ queryKey: ["record", "streak"], queryFn: fetchStreak, retry: false });
 }
 
-/** 자주 먹은 것(홈 '또 먹었어요') — 기록할 때마다 ["record"] 무효화로 순위가 따라온다. */
-export function useFrequentMeals() {
-  return useQuery({ queryKey: ["record", "frequent"], queryFn: fetchFrequentMeals, retry: false });
+/** 다시 먹을 한 끼(홈 '다음 한 끼') — 기록할 때마다 ["record"] 무효화로 따라온다. */
+export function useMealCombos() {
+  return useQuery({ queryKey: ["record", "frequent"], queryFn: fetchMealCombos, retry: false });
+}
+
+/**
+ * 다시 먹을 한 끼를 지금 먹었어요 — 여러 항목을 한 끼로 한 번에(전부 남거나 하나도 안 남음).
+ * requestKey는 부르는 쪽이 한 번의 저장 동작마다 만들고, 실패 후 다시 누를 땐 같은 키를 재사용한다.
+ */
+export function useMarkMealsEaten() {
+  const onSuccess = useMealRecorded();
+  return useMutation({
+    mutationFn: (input: MarkMealsRequest) => markMealsEaten(input),
+    onSuccess,
+  });
 }
 
 /** 오늘 먹은 끼니 — 먹었어요 시 ["record"] 무효화로 함께 갱신. */
