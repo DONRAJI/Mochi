@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { motion, useDragControls } from "framer-motion";
 import { Skeleton } from "@/components/ui/Skeleton";
@@ -193,8 +193,8 @@ export function WeeklyPlanCalendar({ compact = false }: WeeklyPlanCalendarProps)
                 )
               ) : (
                 <div className="flex flex-col gap-1">
-                  {/* 홈의 오늘 칸은 같은 끼니를 한 줄로 — 즉석밥·달걀·김을 '먹었어요' 한 번에(PRD 13.5-2).
-                      항목별 옮기기·지우기는 식단 탭 달력에서. */}
+                  {/* 홈의 오늘 칸은 같은 끼니를 한 묶음으로 — 즉석밥·달걀·김을 '먹었어요' 한 번에(PRD 13.5-2).
+                      항목마다 옮기기(⠿)·지우기(✕)는 그대로 둔다. */}
                   {compact && isToday
                     ? groupPlansBySlot(dayMeals).map((g) =>
                         g.plans.length > 1 ? (
@@ -203,7 +203,18 @@ export function WeeklyPlanCalendar({ compact = false }: WeeklyPlanCalendarProps)
                             group={g.plans}
                             slot={g.slot as MealSlot}
                             onEat={(ids) => eatGroup.mutate(ids)}
-                          />
+                          >
+                            {g.plans.map((m) => (
+                              <DraggableMeal
+                                key={m.id}
+                                meal={m}
+                                hideSlot
+                                resolveDate={resolveDate}
+                                onMove={(id, targetDate) => move.mutate({ id, date: targetDate })}
+                                onRemove={(id) => remove.mutate(id)}
+                              />
+                            ))}
+                          </SlotGroupRow>
                         ) : (
                           <DraggableMeal
                             key={g.key}
@@ -240,41 +251,39 @@ export function WeeklyPlanCalendar({ compact = false }: WeeklyPlanCalendarProps)
   );
 }
 
-/** 같은 끼니로 묶인 오늘 계획 한 줄 — 남은 항목을 '먹었어요' 한 번에 기록한다. */
+/** 같은 끼니로 묶인 오늘 계획 — 머리줄의 '먹었어요' 한 번에 남은 항목을 모두 기록한다. 항목은 아래에 하나씩. */
 function SlotGroupRow({
   group,
   slot,
   onEat,
+  children,
 }: {
   group: PlannedMealResponse[];
   slot: MealSlot;
   onEat: (ids: string[]) => void;
+  children: ReactNode;
 }) {
   const left = group.filter((m) => !m.eaten);
   return (
-    <div className="flex items-center gap-2 rounded-mochi-sm bg-cream-50 px-2 py-1.5 text-sm shadow-mochi-press">
-      <span className="shrink-0 rounded-mochi-sm bg-lavender-soft px-1.5 py-0.5 text-[11px] text-cocoa-soft">
-        {SLOT_EMOJI[slot]} {SLOT_LABEL[slot]}
-      </span>
-      <span className="flex-1 text-cocoa">
-        {group.map((m, i) => (
-          <span key={m.id} className={m.eaten ? "text-cocoa-faint line-through" : undefined}>
-            {i > 0 && " + "}
-            {m.title}
-          </span>
-        ))}
-      </span>
-      {left.length === 0 ? (
-        <span className="shrink-0 text-xs text-cocoa-faint">먹음 ✓</span>
-      ) : (
-        <button
-          type="button"
-          onClick={() => onEat(left.map((m) => m.id))}
-          className="shrink-0 rounded-mochi-sm bg-mint px-2 py-0.5 text-xs text-cocoa transition-transform ease-jelly active:scale-90"
-        >
-          먹었어요
-        </button>
-      )}
+    <div className="flex flex-col gap-1 rounded-mochi-sm bg-cream-100/60 p-1.5">
+      <div className="flex items-center gap-2 px-0.5">
+        <span className="rounded-mochi-sm bg-lavender-soft px-1.5 py-0.5 text-[11px] text-cocoa-soft">
+          {SLOT_EMOJI[slot]} {SLOT_LABEL[slot]}
+        </span>
+        <span className="flex-1 text-xs text-cocoa-faint">{group.length}개 한 끼</span>
+        {left.length === 0 ? (
+          <span className="shrink-0 text-xs text-cocoa-faint">먹음 ✓</span>
+        ) : (
+          <button
+            type="button"
+            onClick={() => onEat(left.map((m) => m.id))}
+            className="shrink-0 rounded-mochi-sm bg-mint px-2 py-0.5 text-xs text-cocoa transition-transform ease-jelly active:scale-90"
+          >
+            {left.length === group.length ? "다 먹었어요" : `남은 ${left.length}개 먹었어요`}
+          </button>
+        )}
+      </div>
+      {children}
     </div>
   );
 }
@@ -282,12 +291,15 @@ function SlotGroupRow({
 /** 끼니 카드 — 핸들(⠿)을 잡아야 드래그 시작(모바일 스크롤과 충돌 방지). 드롭한 날로 이동. */
 function DraggableMeal({
   meal,
+  hideSlot = false,
   resolveDate,
   onMove,
   onEat,
   onRemove,
 }: {
   meal: PlannedMealResponse;
+  /** 끼니 묶음 안에서는 머리줄에 끼니가 있어 항목마다 반복하지 않는다 */
+  hideSlot?: boolean;
   resolveDate: (x: number, y: number) => string | null;
   onMove: (id: string, date: string) => void;
   /** 없으면 '먹었어요' 버튼을 숨긴다(오늘이 아닌 날) */
@@ -315,30 +327,31 @@ function DraggableMeal({
         <button
           type="button"
           onPointerDown={(e) => controls.start(e)}
-          className="touch-none cursor-grab px-0.5 text-cocoa-faint"
+          className="shrink-0 touch-none cursor-grab px-0.5 text-cocoa-faint"
           aria-label="끌어서 옮기기"
         >
           ⠿
         </button>
       )}
-      {meal.slot && (
-        <span className="rounded-mochi-sm bg-lavender-soft px-1.5 py-0.5 text-[11px] text-cocoa-soft">
+      {meal.slot && !hideSlot && (
+        <span className="shrink-0 rounded-mochi-sm bg-lavender-soft px-1.5 py-0.5 text-[11px] text-cocoa-soft">
           {SLOT_EMOJI[meal.slot as MealSlot]} {SLOT_LABEL[meal.slot as MealSlot]}
         </span>
       )}
       <span>{meal.emoji ?? "🍽️"}</span>
-      <span className={cn("flex-1", meal.eaten ? "text-cocoa-faint line-through" : "text-cocoa")}>
+      {/* min-w-0·break-words: 긴 이름이 옆 버튼(먹었어요·✕)을 밖으로 밀어내지 않게 */}
+      <span className={cn("min-w-0 flex-1 break-words", meal.eaten ? "text-cocoa-faint line-through" : "text-cocoa")}>
         {meal.title}
       </span>
       {meal.eaten ? (
-        <span className="text-xs text-cocoa-faint">먹음 ✓</span>
+        <span className="shrink-0 text-xs text-cocoa-faint">먹음 ✓</span>
       ) : (
         <>
           {onEat && (
             <button
               type="button"
               onClick={() => onEat(meal.id)}
-              className="rounded-mochi-sm bg-mint px-2 py-0.5 text-xs text-cocoa transition-transform ease-jelly active:scale-90"
+              className="shrink-0 rounded-mochi-sm bg-mint px-2 py-0.5 text-xs text-cocoa transition-transform ease-jelly active:scale-90"
             >
               먹었어요
             </button>
@@ -346,7 +359,7 @@ function DraggableMeal({
           <button
             type="button"
             onClick={() => onRemove(meal.id)}
-            className="px-1 text-cocoa-faint transition-transform ease-jelly active:scale-90"
+            className="shrink-0 px-1 text-cocoa-faint transition-transform ease-jelly active:scale-90"
             aria-label="삭제"
           >
             ✕

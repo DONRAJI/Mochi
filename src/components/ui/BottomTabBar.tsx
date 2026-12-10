@@ -17,7 +17,9 @@ export function BottomTabBar() {
   const pathname = usePathname();
 
   return (
-    <nav className="fixed inset-x-0 bottom-0 mx-auto flex max-w-md justify-around rounded-t-mochi bg-cream-50 px-2 py-2 shadow-mochi">
+    // z-20: 카드 안의 떠 있는 버튼(찜 하트·재료 ✕, z-10)이 스크롤되어 탭 바 위로 비치고 눌리던 것 방지.
+    // FAB(z-30)·알림·시트(z-40)·모달(z-50)보다는 아래.
+    <nav className="fixed inset-x-0 bottom-0 z-20 mx-auto flex max-w-md justify-around rounded-t-mochi bg-cream-50 px-2 py-2 shadow-mochi">
       {tabs.map((tab) => {
         // 세그먼트 경계로 매칭 — "/meals"가 "/me" 탭까지 켜던 prefix 버그 방지.
         const active =
