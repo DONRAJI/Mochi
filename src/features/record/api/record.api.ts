@@ -1,8 +1,10 @@
 import { fetcher, FetchError } from "@/lib/fetcher";
 import type { Nudge } from "../balance";
-import type { FrequentMeal } from "../frequent";
+import type { MealCombo } from "../frequent";
 import type {
   MarkMealRequest,
+  MarkMealsRequest,
+  MealBatchResponse,
   MealRecordResponse,
   ProfileRequest,
   ProfileResponse,
@@ -13,8 +15,16 @@ import type {
   MealHistoryResponse,
 } from "../types";
 
-export function fetchFrequentMeals(): Promise<FrequentMeal[]> {
-  return fetcher<FrequentMeal[]>("/api/records/frequent");
+export function fetchMealCombos(): Promise<MealCombo[]> {
+  return fetcher<MealCombo[]>("/api/records/frequent");
+}
+
+/** 다시 먹을 한 끼를 지금 먹었어요 — 같은 requestKey로 재시도하면 서버가 한 번만 처리한다. */
+export function markMealsEaten(input: MarkMealsRequest): Promise<MealBatchResponse> {
+  return fetcher<MealBatchResponse>("/api/records/meals/batch", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
 }
 
 export function fetchTodayMeals(): Promise<TodayMealResponse[]> {

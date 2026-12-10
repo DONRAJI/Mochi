@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Image from "next/image";
 import { useReducedMotion } from "framer-motion";
 import { Button } from "@/components/ui/Button";
@@ -12,7 +12,8 @@ import { placeTableCard, readTable, TABLE_SEATS, toggleTableCard } from "../moch
 import { syncTableWidget } from "../tableWidget";
 import type { MochiCardResponse } from "../types";
 
-import { hasTablePerformance, TablePerformance, TABLE_PERFORMANCES, type TablePerformer } from "./TablePerformance";
+import { hasTablePerformance, TABLE_PERFORMANCES, type TablePerformer } from "../tablePerformances";
+import { TablePerformance } from "./TablePerformance";
 
 export function MochiTable({ cards }: { cards: MochiCardResponse[] }) {
   const { value, save, ready } = useCollectionPreference("table");
@@ -23,6 +24,7 @@ export function MochiTable({ cards }: { cards: MochiCardResponse[] }) {
   const [editing, setEditing] = useState(false);
   const [seat, setSeat] = useState<number | null>(null);
   const [performance, setPerformance] = useState<TablePerformer | null>(null);
+  const stopPerformance = useCallback(() => setPerformance(null), []);
   const [draft, setDraft] = useState<(string | null)[] | null>(null);
   const seatedCount = seats.filter(Boolean).length;
   const selectedCount = draft?.filter(Boolean).length ?? 0;
@@ -44,9 +46,12 @@ export function MochiTable({ cards }: { cards: MochiCardResponse[] }) {
 
   useEffect(() => {
     if (!performance) return;
-    const timer = window.setTimeout(() => setPerformance(null), TABLE_PERFORMANCES[performance] * 1000);
+    const scene = TABLE_PERFORMANCES[performance];
+    if (!("durationMs" in scene) && !reduceMotion) return;
+    const durationMs = "durationMs" in scene ? scene.durationMs : 2500;
+    const timer = window.setTimeout(stopPerformance, durationMs);
     return () => window.clearTimeout(timer);
-  }, [performance]);
+  }, [performance, reduceMotion, stopPerformance]);
 
   function place(cardId: string | null) {
     if (seat === null || !ready) return;
@@ -106,7 +111,9 @@ export function MochiTable({ cards }: { cards: MochiCardResponse[] }) {
                 </button>
               );
             })}
-            {performer && <TablePerformance card={performer} still={!!reduceMotion} stop={() => setPerformance(null)} />}
+            {performer && performance && (
+              <TablePerformance card={performer} id={performance} still={!!reduceMotion} stop={stopPerformance} />
+            )}
           </div>
           {seatedCount > 0 && (
             <div className="flex items-center justify-between gap-2">

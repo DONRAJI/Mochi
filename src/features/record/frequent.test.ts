@@ -1,44 +1,70 @@
 import { describe, it, expect } from "vitest";
-import { rankFrequentMeals, type FrequentSource } from "./frequent";
+import { rankRecentCombos, type ComboSource } from "./frequent";
+
+// 2026-12-0N 한국 시각 hh:00
+const kst = (day: number, hour: number) =>
+  new Date(Date.UTC(2026, 11, day, hour - 9)).toISOString();
 
 const row = (
-  mode: string,
-  refId: string | null,
   title: string | null,
-  eatenAt: string,
-): FrequentSource => ({ mode, refId, title, eatenAt });
+  day: number,
+  hour: number,
+  slot: string | null = null,
+  mode = "eatout",
+  refId: string | null = null,
+): ComboSource => ({ mode, refId, title, slot, eatenAt: kst(day, hour) });
 
-describe("자주 먹은 것", () => {
-  it("많이 먹은 순, 같으면 최근 순", () => {
-    const top = rankFrequentMeals([
-      row("eatout", null, "아메리카노", "2026-09-10T00:00:00Z"),
-      row("eatout", null, "아메리카노", "2026-09-11T00:00:00Z"),
-      row("cook", "r1", "김치찌개", "2026-09-12T00:00:00Z"),
-      row("convenience", null, "참치김밥", "2026-09-09T00:00:00Z"),
+describe("다시 먹을 한 끼 (끼니 단위 조합)", () => {
+  it("같은 날 같은 끼니에 따로 남긴 것을 한 끼로 묶는다", () => {
+    const [combo] = rankRecentCombos([
+      row("즉석밥", 3, 12, "lunch"),
+      row("달걀", 3, 12, "lunch"),
+      row("김", 3, 12, "lunch"),
     ]);
-    expect(top.map((t) => t.title)).toEqual(["아메리카노", "김치찌개", "참치김밥"]);
-    expect(top[0].count).toBe(2);
+    expect(combo.items.map((i) => i.title)).toEqual(["즉석밥", "달걀", "김"]);
+    expect(combo.count).toBe(1);
   });
 
-  it("카탈로그 항목은 refId로, 직접 입력은 이름으로 묶는다 (띄어쓰기·대소문자 무시)", () => {
-    const top = rankFrequentMeals([
-      row("cook", "r1", "김치찌개", "2026-09-10T00:00:00Z"),
-      row("cook", "r1", "김치찌개", "2026-09-11T00:00:00Z"),
-      row("eatout", null, "카페 라떼", "2026-09-10T00:00:00Z"),
-      row("eatout", null, "카페라떼", "2026-09-12T00:00:00Z"),
+  it("횟수는 음식 기록 수가 아니라 같은 조합을 먹은 끼니 수다", () => {
+    const rows = [1, 2, 3].flatMap((d) => [row("즉석밥", d, 12, "lunch"), row("김", d, 12, "lunch")]);
+    rows.push(row("즉석밥", 4, 19, "dinner")); // 즉석밥만 먹은 끼니는 다른 조합
+    const combos = rankRecentCombos(rows);
+    const riceAndGim = combos.find((c) => c.items.length === 2)!;
+    expect(riceAndGim.count).toBe(3);
+    expect(combos.find((c) => c.items.length === 1)!.count).toBe(1);
+  });
+
+  it("최근에 먹은 조합부터 보여준다", () => {
+    const combos = rankRecentCombos([
+      ...[1, 2, 3, 4].map((d) => row("샐러드", d, 12, "lunch")),
+      row("두부덮밥", 5, 19, "dinner"),
     ]);
-    expect(top).toHaveLength(2);
-    // 둘 다 2번 — 같으면 최근에 먹은 쪽이 먼저. 이름 묶음은 가장 최근 표기로 보여준다.
-    expect(top[0]).toMatchObject({ title: "카페라떼", count: 2, refId: null });
-    expect(top[1]).toMatchObject({ refId: "r1", count: 2 });
+    expect(combos.map((c) => c.items[0].title)).toEqual(["두부덮밥", "샐러드"]);
   });
 
-  it("사진만 있는 기록(이름 없음)은 다시 기록할 수 없어 뺀다", () => {
-    expect(rankFrequentMeals([row("eatout", null, null, "2026-09-10T00:00:00Z")])).toEqual([]);
+  it("간식과 이름 없는 기록(사진만)은 뺀다", () => {
+    const combos = rankRecentCombos([
+      row("아메리카노", 3, 15, "snack"),
+      row(null, 3, 12, "lunch"),
+      row("김밥", 3, 12, "lunch"),
+    ]);
+    expect(combos).toHaveLength(1);
+    expect(combos[0].items.map((i) => i.title)).toEqual(["김밥"]);
   });
 
-  it("개수를 넘으면 상위만", () => {
-    const rows = ["a", "b", "c", "d"].map((n) => row("eatout", null, n, "2026-09-10T00:00:00Z"));
-    expect(rankFrequentMeals(rows, 3)).toHaveLength(3);
+  it("카탈로그는 refId로, 직접 입력은 이름으로 같은 것을 가린다(띄어쓰기·대소문자 무시)", () => {
+    const combos = rankRecentCombos([
+      row("카페 라떼", 1, 12, "lunch"),
+      row("카페라떼", 2, 12, "lunch"),
+      row("김치찌개", 1, 19, "dinner", "cook", "r1"),
+      row("김치찌개(수정)", 2, 19, "dinner", "cook", "r1"),
+    ]);
+    expect(combos).toHaveLength(2);
+    expect(combos.every((c) => c.count === 2)).toBe(true);
+  });
+
+  it("끼니가 없는 옛 기록은 한국 시각으로 끼니를 추정한다", () => {
+    const [combo] = rankRecentCombos([row("즉석밥", 3, 12), row("김", 3, 13)]);
+    expect(combo.items).toHaveLength(2);
   });
 });

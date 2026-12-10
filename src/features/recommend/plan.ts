@@ -16,6 +16,30 @@ export const addPlanSchema = z.object({
 
 export type AddPlanRequest = z.infer<typeof addPlanSchema>;
 
+/**
+ * 여러 항목을 같은 날·같은 끼니에 한 번에 담기 — '다시 먹을 한 끼'(PRD 13.5-2).
+ * 끼니는 꼭 받는다: 같은 날·같은 끼니의 계획이 화면에서 한 끼로 묶이기 때문이다.
+ */
+export const addPlansSchema = z.object({
+  date: dateStr,
+  slot: z.enum(["breakfast", "lunch", "dinner", "snack"]),
+  items: z
+    .array(
+      z.object({
+        mode: z.enum(["cook", "eatout", "convenience"]),
+        refId: z.string().max(60).optional(),
+        title: z.string().min(1).max(60),
+      }),
+    )
+    .min(1)
+    .max(6),
+});
+
+export type AddPlansRequest = z.infer<typeof addPlansSchema>;
+
+/** 같은 끼니로 묶인 계획들을 '먹었어요' 한 번에. */
+export const eatPlansSchema = z.object({ ids: z.array(z.string().min(1).max(40)).min(1).max(12) });
+
 /** 계획 이동(드래그 재배치) — 다른 날짜(그리고 선택적으로 다른 끼니)로 옮긴다. */
 export const movePlanSchema = z.object({
   date: dateStr,
@@ -48,4 +72,34 @@ export interface PlannedMealResponse {
   title: string;
   emoji: string | null;
   eaten: boolean;
+}
+
+/** 오늘 계획 한 줄 — 같은 끼니의 계획들(끼니가 없는 예전 계획은 혼자 한 줄). */
+export interface PlanMealGroup {
+  key: string;
+  slot: PlannedMealResponse["slot"];
+  plans: PlannedMealResponse[];
+}
+
+/**
+ * 같은 날의 계획을 끼니별 한 줄로 묶는다(PRD 13.5-2 — 같은 날·같은 끼니 = 한 끼).
+ * 끼니가 지정되지 않은 예전 계획은 어느 끼니에 속하는지 모르니 따로 둔다. 입력 순서(아침→저녁 정렬)를 지킨다.
+ */
+export function groupPlansBySlot(plans: PlannedMealResponse[]): PlanMealGroup[] {
+  const groups: PlanMealGroup[] = [];
+  const bySlot = new Map<string, PlanMealGroup>();
+  for (const plan of plans) {
+    if (!plan.slot) {
+      groups.push({ key: plan.id, slot: null, plans: [plan] });
+      continue;
+    }
+    const found = bySlot.get(plan.slot);
+    if (found) found.plans.push(plan);
+    else {
+      const group = { key: `slot:${plan.slot}`, slot: plan.slot, plans: [plan] };
+      bySlot.set(plan.slot, group);
+      groups.push(group);
+    }
+  }
+  return groups;
 }

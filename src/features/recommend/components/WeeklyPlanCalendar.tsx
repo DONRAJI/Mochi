@@ -11,12 +11,13 @@ import {
   usePlanWeek,
   useRemovePlan,
   useEatPlan,
+  useEatPlans,
   useAutoFillWeek,
   useMovePlan,
 } from "../hooks/usePlan";
 import { SLOT_LABEL, SLOT_EMOJI } from "@/features/record/slot";
 import type { MealSlot } from "@/features/record/types";
-import { upcomingDates, type PlannedMealResponse } from "../plan";
+import { groupPlansBySlot, upcomingDates, type PlannedMealResponse } from "../plan";
 
 /** 아침→점심→저녁→간식 순으로 정렬(끼니 없는 건 뒤로) — 식단표처럼 보이게. */
 const SLOT_ORDER: Record<MealSlot, number> = { breakfast: 0, lunch: 1, dinner: 2, snack: 3 };
@@ -68,6 +69,7 @@ export function WeeklyPlanCalendar({ compact = false }: WeeklyPlanCalendarProps)
   const { data: meals, isPending } = usePlanWeek();
   const remove = useRemovePlan();
   const eat = useEatPlan();
+  const eatGroup = useEatPlans();
   const autoFill = useAutoFillWeek();
   const move = useMovePlan();
 
@@ -191,7 +193,29 @@ export function WeeklyPlanCalendar({ compact = false }: WeeklyPlanCalendarProps)
                 )
               ) : (
                 <div className="flex flex-col gap-1">
-                  {dayMeals.map((m) => (
+                  {/* 홈의 오늘 칸은 같은 끼니를 한 줄로 — 즉석밥·달걀·김을 '먹었어요' 한 번에(PRD 13.5-2).
+                      항목별 옮기기·지우기는 식단 탭 달력에서. */}
+                  {compact && isToday
+                    ? groupPlansBySlot(dayMeals).map((g) =>
+                        g.plans.length > 1 ? (
+                          <SlotGroupRow
+                            key={g.key}
+                            group={g.plans}
+                            slot={g.slot as MealSlot}
+                            onEat={(ids) => eatGroup.mutate(ids)}
+                          />
+                        ) : (
+                          <DraggableMeal
+                            key={g.key}
+                            meal={g.plans[0]}
+                            resolveDate={resolveDate}
+                            onMove={(id, targetDate) => move.mutate({ id, date: targetDate })}
+                            onEat={(id) => eat.mutate(id)}
+                            onRemove={(id) => remove.mutate(id)}
+                          />
+                        ),
+                      )
+                    : dayMeals.map((m) => (
                     <DraggableMeal
                       key={m.id}
                       meal={m}
@@ -213,6 +237,45 @@ export function WeeklyPlanCalendar({ compact = false }: WeeklyPlanCalendarProps)
         <PresetSheet open={presetOpen} onClose={() => setPresetOpen(false)} week={fullWeek} />
       )}
     </section>
+  );
+}
+
+/** 같은 끼니로 묶인 오늘 계획 한 줄 — 남은 항목을 '먹었어요' 한 번에 기록한다. */
+function SlotGroupRow({
+  group,
+  slot,
+  onEat,
+}: {
+  group: PlannedMealResponse[];
+  slot: MealSlot;
+  onEat: (ids: string[]) => void;
+}) {
+  const left = group.filter((m) => !m.eaten);
+  return (
+    <div className="flex items-center gap-2 rounded-mochi-sm bg-cream-50 px-2 py-1.5 text-sm shadow-mochi-press">
+      <span className="shrink-0 rounded-mochi-sm bg-lavender-soft px-1.5 py-0.5 text-[11px] text-cocoa-soft">
+        {SLOT_EMOJI[slot]} {SLOT_LABEL[slot]}
+      </span>
+      <span className="flex-1 text-cocoa">
+        {group.map((m, i) => (
+          <span key={m.id} className={m.eaten ? "text-cocoa-faint line-through" : undefined}>
+            {i > 0 && " + "}
+            {m.title}
+          </span>
+        ))}
+      </span>
+      {left.length === 0 ? (
+        <span className="shrink-0 text-xs text-cocoa-faint">먹음 ✓</span>
+      ) : (
+        <button
+          type="button"
+          onClick={() => onEat(left.map((m) => m.id))}
+          className="shrink-0 rounded-mochi-sm bg-mint px-2 py-0.5 text-xs text-cocoa transition-transform ease-jelly active:scale-90"
+        >
+          먹었어요
+        </button>
+      )}
+    </div>
   );
 }
 

@@ -131,13 +131,15 @@ export function MochiRoom() {
       {/* 첫 모찌 뒤 한 번 — 설명 없던 기능(사진·체중·숫자 모드) 소개. 첫 안내와 겹치지 않는다. */}
       <FeatureTourCard />
 
-      <TodaySuggestionCard />
-      {/* 다가오는 끼니만(오늘·내일). 7일 전체는 식단 탭에 있어 홈에선 축약한다. */}
+      {/* 다음 한 끼(PRD 13.5-2) — 오늘 계획이 맨 위: 같은 끼니는 한 줄, '먹었어요' 한 번.
+          7일 전체는 식단 탭에 있어 홈에선 오늘·내일만. */}
       <div className="w-full">
         <WeeklyPlanCalendar compact />
       </div>
-      {/* 자주 먹는 것 한 번 탭 기록 — 기록 과정 자체가 일이 되지 않게(record/frequent.ts) */}
+      {/* 다시 먹을 한 끼 — 지난 끼니 조합을 한 번에 기록하거나 오늘 계획에 담기(record/frequent.ts) */}
       <AgainChips />
+      {/* 새 메뉴 제안은 그 아래 — 기록이 없는 사람에겐 이게 첫 제안이 된다 */}
+      <TodaySuggestionCard />
       {/* 빠른 액션 — 먹었어요·재료 추가·사진 기록을 한 줄로 */}
       <QuickActionBar />
     </main>

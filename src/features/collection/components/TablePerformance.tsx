@@ -2,27 +2,19 @@
 
 import Image from "next/image";
 import { motion } from "framer-motion";
+import { useEffect, useState } from "react";
 import type { MochiCardResponse } from "../types";
-
-export const TABLE_PERFORMANCES = {
-  apple: 3.8,
-  "hot-cocoa": 4.1,
-} as const;
-
-export type TablePerformer = keyof typeof TABLE_PERFORMANCES;
-
-export function hasTablePerformance(id: string): id is TablePerformer {
-  return Object.hasOwn(TABLE_PERFORMANCES, id);
-}
+import { TABLE_PERFORMANCES, type TablePerformer, type TableScene } from "../tablePerformances";
+import { TableClipPlayer } from "./TableClipPlayer";
 
 const ASSETS = "/mochi/table/";
 const appleTiming = {
-  duration: TABLE_PERFORMANCES.apple,
+  duration: TABLE_PERFORMANCES.apple.durationMs / 1000,
   times: [0, 0.11, 0.22, 0.33, 0.43, 0.51, 0.64, 0.73, 0.81, 0.87, 0.94, 1],
   ease: "easeInOut" as const,
 };
 const cocoaTiming = {
-  duration: TABLE_PERFORMANCES["hot-cocoa"],
+  duration: TABLE_PERFORMANCES["hot-cocoa"].durationMs / 1000,
   times: [0, 0.12, 0.25, 0.35, 0.46, 0.54, 0.61, 0.69, 0.75, 0.82, 1],
   ease: "easeInOut" as const,
 };
@@ -122,21 +114,73 @@ function CocoaDive({ still, imageUrl }: { still: boolean; imageUrl: string }) {
   );
 }
 
+function TableScenePlayer({ scene, imageUrl, still, stop }: {
+  scene: TableScene;
+  imageUrl: string;
+  still: boolean;
+  stop: () => void;
+}) {
+  const [frame, setFrame] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (still) return;
+    let active = true;
+    const timers: number[] = [];
+    const atlas = new window.Image();
+    atlas.src = scene.atlas;
+    void atlas.decode().then(() => {
+      if (!active) return;
+      setFrame(0);
+      let elapsed = 0;
+      scene.frameMs.forEach((hold, index) => {
+        elapsed += hold;
+        const last = index === scene.frameMs.length - 1;
+        timers.push(window.setTimeout(last ? stop : () => setFrame(index + 1), elapsed));
+      });
+    }, () => {
+      if (active) timers.push(window.setTimeout(stop, 2000));
+    });
+    return () => {
+      active = false;
+      timers.forEach((timer) => window.clearTimeout(timer));
+    };
+  }, [scene, still, stop]);
+
+  return (
+    <div className="relative aspect-square h-full">
+      {still || frame === null ? (
+        <Image src={still ? scene.poster : imageUrl} alt="" fill sizes="168px" loading="eager" unoptimized />
+      ) : (
+        <div className="absolute inset-0 bg-no-repeat" style={{
+          backgroundImage: `url(${scene.atlas})`,
+          backgroundSize: "300% 200%",
+          backgroundPosition: `${(frame % 3) * 50}% ${Math.floor(frame / 3) * 100}%`,
+        }} />
+      )}
+    </div>
+  );
+}
+
 export function TablePerformance({
   card,
+  id,
   still,
   stop,
 }: {
   card: MochiCardResponse;
+  id: TablePerformer;
   still: boolean;
   stop: () => void;
 }) {
-  const apple = card.id === "apple";
+  const scene = TABLE_PERFORMANCES[id];
   return (
     <div className="absolute inset-0 z-10 flex flex-col items-center overflow-hidden rounded-mochi bg-peach-soft px-2 pb-2 pt-1">
-      <div role="img" aria-label={apple ? "걸어가며 사과를 던져 받는 모찌" : "핫초코에 담갔다가 놀라서 빼꼼 올라온 모찌"}
+      <div role="img" aria-label={scene.label}
         className="flex min-h-0 w-full flex-1 justify-center">
-        {apple ? <AppleToss still={still} /> : <CocoaDive still={still} imageUrl={card.imageUrl} />}
+        {"clip" in scene ? <TableClipPlayer key={String(still)} scene={scene} imageUrl={card.imageUrl} still={still} stop={stop} />
+          : "atlas" in scene ? <TableScenePlayer scene={scene} imageUrl={card.imageUrl} still={still} stop={stop} />
+          : id === "apple" ? <AppleToss still={still} />
+            : <CocoaDive still={still} imageUrl={card.imageUrl} />}
       </div>
       <button type="button" onClick={stop} aria-label="식탁으로 돌아가기"
         className="absolute right-2 top-2 grid size-8 place-items-center rounded-full bg-cream-50 text-lg text-cocoa">

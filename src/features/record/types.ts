@@ -33,6 +33,31 @@ export const markMealSchema = z
 
 export type MarkMealRequest = z.infer<typeof markMealSchema>;
 
+/** 묶음 기록 한 번에 담을 수 있는 최대 항목 수 — 한 끼 조합(밥·달걀·김 등)이면 충분하다. */
+export const MAX_MEAL_ITEMS = 6;
+
+/** 묶음 기록의 한 항목 — 지난 기록·계획에서 꺼낸 것이라 카탈로그 id나 이름만 있다. */
+export const mealItemSchema = z
+  .object({
+    mode: z.enum(["cook", "eatout", "convenience"]),
+    refId: z.string().min(1).max(60).optional(),
+    title: z.string().trim().min(1).max(40).optional(),
+  })
+  .refine((v) => !!v.refId || !!v.title, { message: "무엇을 드셨는지 알려줄래요?", path: ["title"] });
+
+/**
+ * '다시 먹을 한 끼'를 지금 먹었어요 — 여러 항목을 한 끼로 한 번에 기록(PRD 13.5-2).
+ * requestKey는 한 번의 저장 동작마다 클라가 만들고 재시도 때 그대로 다시 보낸다 — 서버는 같은 키를
+ * 한 번만 처리한다. 음식·끼니가 같다는 이유로는 막지 않는다(같은 걸 실제로 또 먹을 수 있다).
+ */
+export const markMealsSchema = z.object({
+  requestKey: z.string().min(8).max(80),
+  slot: z.enum(["breakfast", "lunch", "dinner", "snack"]).optional(),
+  items: z.array(mealItemSchema).min(1).max(MAX_MEAL_ITEMS),
+});
+
+export type MarkMealsRequest = z.infer<typeof markMealsSchema>;
+
 /** 음식 영양 사전 검색 — 직접 입력 기록 때 이름으로 칼로리 후보를 찾는다. 목록은 작게(최대 10). */
 export const foodSearchQuerySchema = z.object({
   q: z.string().trim().min(2, "두 글자 이상 적어줄래요?").max(40),
@@ -83,6 +108,13 @@ export interface MealRecordResponse {
   seedsEarned: number; // 이번 기록으로 얻은 뽑기 씨앗 🌱 (PRD 12.2)
   seedsToDraw: number; // 기록 직후 첫 뽑기까지 남은 씨앗(모였으면 0)
   canDraw: boolean; // 씨앗이 뽑기 1회분 이상 모였는지 — 기록→뽑기 브릿지(서버가 결정)
+}
+
+/** 묶음 기록 응답 — 씨앗·도감은 합산, 진행(seedsToDraw·canDraw)은 마지막 상태. recordId는 첫 항목. */
+export interface MealBatchResponse extends MealRecordResponse {
+  recordIds: string[];
+  /** 같은 요청 키로 이미 처리된 저장을 다시 받은 경우 — 새로 기록하지 않았다(씨앗 0) */
+  replayed: boolean;
 }
 
 export type MealSeedProgress = Pick<
