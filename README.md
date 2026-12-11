@@ -14,6 +14,8 @@
 
 **📱 [Google Play에서 받기](https://play.google.com/store/apps/details?id=app.vercel.mochi_nu_ashen.twa)** · **🔗 [웹에서 바로 써보기](https://mochi-nu-ashen.vercel.app)**
 
+<a href="https://www.mangomarket.ai.kr/service/mochi-diet?ref=mochi-diet&src=badge" target="_blank" rel="noopener"><img src="https://www.mangomarket.ai.kr/assets/img/bm/badge-light.svg" alt="모찌 다이어트 - 검은망고 등록 서비스" width="220" height="48" /></a>
+
 | 홈 — 제안 | 식단 — 고르기 | 도감 — 수집 |
 |:---:|:---:|:---:|
 | <img src="docs/screenshots/home.jpg" width="240"> | <img src="docs/screenshots/meals.jpg" width="240"> | <img src="docs/screenshots/collection.jpg" width="240"> |
