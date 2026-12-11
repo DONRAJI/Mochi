@@ -41,9 +41,22 @@ describe("모찌 식탁 격자", () => {
     const layout = { table: housingCell(4, 4), chairA: null, chairB: null };
     const blocked = housingNavigationBlocked(layout);
     expect(blocked.has(housingCell(3, 4))).toBe(true);
-    expect(blocked.has(housingCell(3, 3))).toBe(false);
+    expect(blocked.has(housingCell(1, 1))).toBe(false);
     expect(housingPath(housingCell(2, 4), housingCell(7, 4), blocked).length).toBeGreaterThan(7);
     expect(canPlaceFurniture(layout, "chairA", housingCell(1, 0), new Set([housingCell(2, 0)]))).toBe(false);
+  });
+
+  it("의자의 등받이가 바닥 칸 바깥에 보이는 대각선도 피한다", () => {
+    const chair = housingCell(2, 4);
+    const coveredByBack = housingCell(1, 3);
+    const layout = { table: null, chairA: chair, chairB: null };
+    expect(footprint("chairA", chair)).not.toContain(coveredByBack);
+    expect(housingNavigationBlocked(layout).has(coveredByBack)).toBe(true);
+    expect(canPlaceFurniture({ ...layout, chairA: null }, "chairA", chair, new Set([coveredByBack]))).toBe(false);
+
+    const path = housingPath(housingCell(1, 2), housingCell(0, 4), housingNavigationBlocked(layout));
+    expect(path.length).toBeGreaterThan(0);
+    expect(path).not.toContain(coveredByBack);
   });
 
   it("식탁을 만나면 옆 칸으로 돌아가고 막힌 모서리에서는 경로를 만들지 않는다", () => {

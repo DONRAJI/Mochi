@@ -6,11 +6,14 @@ export type HousingPoint = readonly [column: number, row: number];
 // The four floor corners in dining-room-expanded.webp, as a percentage of the stage.
 const FLOOR = { center: 50, rear: 40.2, halfWidth: 42.5, halfDepth: 25 };
 
-export function projectHousingPoint([column, row]: HousingPoint) {
-  return {
-    left: `${FLOOR.center + (column - row) * FLOOR.halfWidth / HOUSING_GRID_SIZE}%`,
-    top: `${FLOOR.rear + (column + row) * FLOOR.halfDepth / HOUSING_GRID_SIZE}%`,
-  };
+function projectPercent([column, row]: HousingPoint): HousingPoint {
+  return [FLOOR.center + (column - row) * FLOOR.halfWidth / HOUSING_GRID_SIZE,
+    FLOOR.rear + (column + row) * FLOOR.halfDepth / HOUSING_GRID_SIZE];
+}
+
+export function projectHousingPoint(point: HousingPoint) {
+  const [left, top] = projectPercent(point);
+  return { left: `${left}%`, top: `${top}%` };
 }
 
 export const HOUSING_CELLS = Array.from({ length: HOUSING_GRID_SIZE ** 2 }, (_, index) => index);
@@ -39,10 +42,12 @@ export const HOUSING_GRID_LINE_WIDTH = Math.hypot(FLOOR.halfWidth, FLOOR.halfDep
 export const HOUSING_GRID_LINE_ANGLE = Math.atan2(FLOOR.halfDepth, FLOOR.halfWidth) * 180 / Math.PI;
 
 export const HOUSING_FURNITURE = {
-  table: { label: "작은 식탁", size: 2, image: "/mochi/table/furniture-table.webp", width: 19 },
-  chairA: { label: "의자 1", size: 1, image: "/mochi/table/furniture-chair.webp", width: 11 },
-  chairB: { label: "의자 2", size: 1, image: "/mochi/table/furniture-chair.webp", width: 11 },
+  table: { label: "작은 식탁", size: 2, image: "/mochi/table/furniture-table.webp", width: 19, bounds: [5, 35, 251, 241] },
+  chairA: { label: "의자 1", size: 1, image: "/mochi/table/furniture-chair.webp", width: 11, bounds: [44, 8, 211, 241] },
+  chairB: { label: "의자 2", size: 1, image: "/mochi/table/furniture-chair.webp", width: 11, bounds: [44, 8, 211, 241] },
 } as const;
+
+export const FURNITURE_BASELINE = .94;
 
 export type HousingFurniture = keyof typeof HOUSING_FURNITURE;
 export const FURNITURE_IDS: HousingFurniture[] = ["table", "chairA", "chairB"];
@@ -65,17 +70,41 @@ export function furnitureOccupied(layout: HousingLayout, except?: HousingFurnitu
   }));
 }
 
+export function furnitureFront(id: HousingFurniture, cell: number): HousingPoint {
+  const [column, row] = housingCoordinates(cell);
+  const { size } = HOUSING_FURNITURE[id];
+  return [column + size, row + size];
+}
+
+function furnitureClearance(id: HousingFurniture, origin: number, occupied: number[]) {
+  if (!occupied.length) return [];
+  const { width, bounds } = HOUSING_FURNITURE[id];
+  const [x, y] = projectPercent(furnitureFront(id, origin));
+  const [left, top, right, bottom] = bounds.map((edge) => edge / 256);
+  // Pad by half a step so a line between two valid tile centers cannot cross the sprite.
+  const paddingX = HOUSING_CELL_WIDTH / 4;
+  const paddingY = HOUSING_CELL_HEIGHT / 4;
+  const projected = HOUSING_CELLS.filter((cell) => {
+    const [column, row] = housingCoordinates(cell);
+    const [cx, cy] = projectPercent([column + .5, row + .5]);
+    return cx >= x + (left - .5) * width - paddingX && cx <= x + (right - .5) * width + paddingX &&
+      cy >= y + (top - FURNITURE_BASELINE) * width - paddingY && cy <= y + (bottom - FURNITURE_BASELINE) * width + paddingY;
+  });
+  return [...occupied, ...occupied.flatMap(adjacentCells), ...projected];
+}
+
 export function canPlaceFurniture(layout: HousingLayout, id: HousingFurniture, cell: number, residents: ReadonlySet<number>) {
   const occupied = furnitureOccupied(layout, id);
   const cells = footprint(id, cell);
-  return cells.length > 0 && cells.every((next) => !occupied.has(next) && !residents.has(next) &&
-    adjacentCells(next).every((neighbor) => !residents.has(neighbor)));
+  return cells.length > 0 && cells.every((next) => !occupied.has(next)) &&
+    (!residents.size || furnitureClearance(id, cell, cells).every((next) => !residents.has(next)));
 }
 
 export function housingNavigationBlocked(layout: HousingLayout) {
-  const occupied = furnitureOccupied(layout);
-  // A whole tile of clearance keeps the visible body clear of a furniture edge during a hop.
-  return new Set([...occupied, ...[...occupied].flatMap(adjacentCells)]);
+  return new Set(FURNITURE_IDS.flatMap((id) => {
+    const origin = layout[id];
+    return origin === null ? [] : furnitureClearance(id, origin, footprint(id, origin));
+  }));
 }
 
 export function saveHousingLayout(layout: HousingLayout) {
