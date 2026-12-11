@@ -8,10 +8,11 @@ import { Card } from "@/components/ui/Card";
 import { Sheet } from "@/components/ui/Sheet";
 import { cn } from "@/lib/utils";
 import { useCollectionPreference } from "../hooks/useCollectionPreference";
+import { hasRoomCharacter } from "../mochiHousingCharacters";
 import { readTable, TABLE_SEATS, toggleTableCard } from "../mochiTable";
 import { syncTableWidget } from "../tableWidget";
 import type { MochiCardResponse } from "../types";
-import { hasRoomCharacter, MochiHousing } from "./MochiHousing";
+import { MochiHousing } from "./MochiHousing";
 
 export function MochiRoomEntry({ cards }: { cards: MochiCardResponse[] }) {
   const { value, save, ready } = useCollectionPreference("table");
@@ -63,7 +64,7 @@ export function MochiRoomEntry({ cards }: { cards: MochiCardResponse[] }) {
 
       <Sheet open={draft !== null} onClose={() => setDraft(null)} title="함께할 모찌 고르기">
         <p className="text-sm text-cocoa-soft">한 장부터 네 장까지 고를 수 있어요 · {selectedCount}/{TABLE_SEATS}</p>
-        <p className="mb-3 text-xs text-cocoa-soft">라멘과 호떡 모찌는 방과 위젯에서, 다른 모찌는 위젯에서 만날 수 있어요.</p>
+        <p className="mb-3 text-xs text-cocoa-soft">‘모찌 방’ 표시가 붙은 모찌는 방과 위젯에, 다른 모찌는 위젯에 나와요.</p>
         <div className="grid grid-cols-3 gap-2">
           {owned.map((card) => {
             const selected = draft?.includes(card.id) ?? false;

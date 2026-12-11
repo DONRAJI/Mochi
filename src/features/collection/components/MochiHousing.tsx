@@ -9,27 +9,15 @@ import {
   canPlaceFurniture, FURNITURE_IDS, HOUSING_FURNITURE, housingDepth, housingNavigationBlocked,
   projectHousingCell, readHousingLayout, saveHousingLayout, type HousingFurniture,
 } from "../mochiHousingGrid";
+import { hasRoomCharacter, ROOM_CHARACTERS, type RoomCard } from "../mochiHousingCharacters";
 import { advanceHousingResidents, HOUSING_MOVE_MS, residentOccupied, spawnHousingResidents, type HousingResident } from "../mochiHousingMovement";
 import { housingGreetingFacing, housingTurnSeconds } from "../mochiHousingFacing";
 import type { MochiCardResponse } from "../types";
 import { HousingFacingSprite } from "./HousingFacingSprite";
 import { HousingFurnitureLayer } from "./HousingFurnitureLayer";
+import { HousingCharacterAction, useHousingActionReady } from "./HousingCharacterAction";
 
 const TRAVEL_EASE = [0.37, 0, 0.28, 1] as const;
-
-const ROOM_CHARACTERS = {
-  ramen: { images: { front: "/mochi/table/room-ramen.webp", side: "/mochi/table/room-ramen-side.webp", back: "/mochi/table/room-ramen-back.webp" },
-    line: "면 한 입 먹어볼까요?", duration: 3900 },
-  hotteok: { images: { front: "/mochi/table/room-hotteok.webp", side: "/mochi/table/room-hotteok-side.webp", back: "/mochi/table/room-hotteok-back.webp" },
-    line: "달콤한 호떡 냄새가 나요!", duration: 2700 },
-} as const;
-
-type RoomCharacterId = keyof typeof ROOM_CHARACTERS;
-type RoomCard = MochiCardResponse & { id: RoomCharacterId };
-
-export function hasRoomCharacter(card: MochiCardResponse): card is RoomCard {
-  return Object.hasOwn(ROOM_CHARACTERS, card.id);
-}
 
 const REST_POSE = { y: 0, rotate: 0, scaleX: 1, scaleY: 1 };
 const BOWL_GLIDE = { y: [0, -1, 0], rotate: [0, -2, 0], scaleX: 1, scaleY: 1 };
@@ -63,15 +51,19 @@ function RoomMochi({ card, resident, index, still, editing, greeted, onGreeting 
   greeted: boolean;
   onGreeting: (index: number, greeted: boolean) => void;
 }) {
-  const character = ROOM_CHARACTERS[card.id];
+  const { id } = card;
+  const character = ROOM_CHARACTERS[id];
   const walking = resident.from !== null && !still;
   const greeting = greeted && !walking && !editing;
-  const inBowl = card.id === "ramen";
+  const gliding = character.travel === "glide";
   const facing = greeting ? housingGreetingFacing(resident.facing) : resident.facing;
   const turnSeconds = still ? 0 : housingTurnSeconds(walking ? resident.previousFacing : resident.facing, facing);
   const movementDelay = walking ? turnSeconds : 0;
   const moveSeconds = HOUSING_MOVE_MS / 1000 - movementDelay;
   const facesRight = facing < 180;
+  const actionId = !still && (id === "apple" || id === "hot-cocoa") ? id : null;
+  const actionReady = useHousingActionReady(actionId);
+  const actionDuration = character.duration / 1000 - turnSeconds - .08;
 
   useEffect(() => {
     if (!greeting) return;
@@ -80,8 +72,8 @@ function RoomMochi({ card, resident, index, still, editing, greeted, onGreeting 
   }, [character, greeting, index, onGreeting, still]);
 
   const pose = walking
-    ? (inBowl ? BOWL_GLIDE : SOFT_HOP)
-    : greeting ? { ...REST_POSE, rotate: inBowl ? [0, -2, 3, 0] : [0, -6, 3, 0] }
+    ? (gliding ? BOWL_GLIDE : SOFT_HOP)
+    : greeting && !actionReady ? { ...REST_POSE, rotate: gliding ? [0, -2, 3, 0] : [0, -6, 3, 0] }
       : REST_POSE;
 
   return (
@@ -93,7 +85,7 @@ function RoomMochi({ card, resident, index, still, editing, greeted, onGreeting 
       style={{ zIndex: housingDepth(resident.cell) + 1 }}
     >
       <motion.div aria-hidden="true" className="absolute bottom-[9%] left-[21%] h-2 w-[58%] rounded-full bg-cocoa/15 blur-sm"
-        animate={walking && !inBowl ? { scaleX: [1, .73, 1], opacity: [1, .6, 1] } : { scaleX: 1, opacity: 1 }}
+        animate={walking && !gliding ? { scaleX: [1, .73, 1], opacity: [1, .6, 1] } : { scaleX: 1, opacity: 1 }}
         transition={{ delay: movementDelay, duration: moveSeconds }} />
       <button
         type="button"
@@ -107,7 +99,16 @@ function RoomMochi({ card, resident, index, still, editing, greeted, onGreeting 
           animate={still ? REST_POSE : pose}
           transition={walking ? { delay: movementDelay, duration: moveSeconds, ease: "easeInOut" }
             : { delay: greeting ? turnSeconds : 0, duration: greeting && !still ? character.duration / 1000 - turnSeconds : .2, ease: "easeInOut" }}>
-          <HousingFacingSprite images={character.images} facing={facing} seconds={turnSeconds} still={still} />
+          <motion.span className="absolute inset-0"
+            animate={greeting && actionReady ? { opacity: [1, 0, 0, 1] } : { opacity: 1 }}
+            transition={greeting && actionReady
+              ? { delay: turnSeconds, duration: actionDuration, times: [0, .13, .86, 1], ease: "linear" }
+              : { duration: 0 }}>
+            <HousingFacingSprite images={character.images} facing={facing} seconds={turnSeconds} still={still} />
+          </motion.span>
+          {greeting && actionReady && actionId && (
+            <HousingCharacterAction id={actionId} mirrored={facesRight} delay={turnSeconds} duration={actionDuration} />
+          )}
         </motion.span>
         {greeting && !still && card.id === "ramen" && <RamenNoodles mirrored={facesRight} delay={turnSeconds} />}
       </button>
@@ -204,7 +205,7 @@ function HousingFloor({ cards, still, visible, initialLayout, saveLayout }: {
         </div>
       ) : (
         <div className="mt-2 flex items-center justify-between gap-2 px-1">
-          <p className="text-xs text-cocoa-soft">{cards.length ? "모찌를 누르면 말을 걸 수 있어요." : "도감에서 라멘이나 호떡 모찌를 고르면 방에서 만날 수 있어요."}</p>
+          <p className="text-xs text-cocoa-soft">{cards.length ? "모찌를 누르면 말을 걸 수 있어요." : "도감에서 ‘모찌 방’ 표시가 있는 모찌를 골라 보세요."}</p>
           <button type="button" onClick={() => { setGreeted(new Set()); setSelected("table"); }}
             className="shrink-0 rounded-mochi-sm bg-lavender-soft px-3 py-2 text-sm">가구 배치</button>
         </div>
