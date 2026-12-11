@@ -13,8 +13,8 @@ public class MochiTableWidgetPlugin extends Plugin {
     @PluginMethod
     public void update(PluginCall call) {
         String encoded = call.getString("png");
-        if (encoded == null || encoded.length() > 500_000) {
-            call.reject("Invalid table image");
+        if (encoded == null || encoded.length() > 600_000) {
+            call.reject("Invalid room image");
             return;
         }
         try {
@@ -22,14 +22,15 @@ public class MochiTableWidgetPlugin extends Plugin {
             BitmapFactory.Options bounds = new BitmapFactory.Options();
             bounds.inJustDecodeBounds = true;
             BitmapFactory.decodeByteArray(bytes, 0, bytes.length, bounds);
-            if (bounds.outWidth != 320 || bounds.outHeight != 184 || !"image/png".equals(bounds.outMimeType)) {
-                call.reject("Invalid table image");
+            if (bounds.outWidth != 320 || (bounds.outHeight != 320 && bounds.outHeight != 184)
+                    || !"image/png".equals(bounds.outMimeType)) {
+                call.reject("Invalid room image");
                 return;
             }
             MochiTableWidget.save(getContext(), bytes);
             call.resolve();
         } catch (IllegalArgumentException | IOException error) {
-            call.reject("Unable to update table widget", error);
+            call.reject("Unable to update room widget", error);
         }
     }
 
