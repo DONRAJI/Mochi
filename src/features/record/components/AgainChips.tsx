@@ -26,6 +26,16 @@ function newRequestKey(): string {
     : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
+/**
+ * 조합 옆 한마디 — 아는 사실만. 지난번에 든든했으면 그걸 먼저 알려준다(돌려주기, PRD 13.5-3).
+ * 허전·적당은 따로 적지 않는다 — 덜 먹은 걸 평가하는 말처럼 읽히지 않게(PRD 13.4).
+ */
+function comboNote(combo: MealCombo): string {
+  const times = combo.count >= 2 ? `${combo.count}번 먹었어요` : null;
+  if (combo.feeling === "full") return times ? `든든했어요 · ${combo.count}번` : "지난번에 든든했어요";
+  return times ?? "최근에 먹었어요";
+}
+
 function comboLabel(combo: MealCombo): string {
   return combo.items.map((i) => i.title).join(" + ");
 }
@@ -36,6 +46,7 @@ function comboLabel(combo: MealCombo): string {
  * 지난 기록을 끼니 단위 조합으로 묶어 최근 것부터 보여준다 — 즉석밥·달걀·김을 따로 남겼어도 한 줄.
  * 누르면 [지금 먹었어요](한 끼로 한 번에 기록) / [오늘 계획에 담기] 중 하나. 새로 입력할 것은 없다.
  * 아는 사실만 쓴다: 같은 조합을 여러 번 먹었으면 "N번 먹었어요", 아니면 "최근에 먹었어요".
+ * 지난번에 든든했다고 남긴 조합은 맨 앞으로 오고 "든든했어요"가 붙는다(PRD 13.5-3).
  * 기록이 없는 사람에겐 그리지 않는다(빈 자리를 만들지 않는다 — 오늘의 제안이 그 자리를 맡는다).
  */
 export function AgainChips() {
@@ -130,11 +141,7 @@ export function AgainChips() {
                 <span>🍽️</span>
                 <span className="flex-1 text-cocoa">{comboLabel(combo)}</span>
                 <span className="shrink-0 text-xs text-cocoa-faint">
-                  {done?.key === combo.key
-                    ? done.text
-                    : combo.count >= 2
-                      ? `${combo.count}번 먹었어요`
-                      : "최근에 먹었어요"}
+                  {done?.key === combo.key ? done.text : comboNote(combo)}
                 </span>
               </button>
               {open && (

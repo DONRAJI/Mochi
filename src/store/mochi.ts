@@ -31,7 +31,8 @@ export const useMochiStore = create<MochiStore>((set) => ({
     const now = Date.now();
     set({
       cheerAt: now,
-      recordNotice: inline ? null : { progress, accountId, expiresAt: now + 8000 },
+      // 12초 — '어땠어요?' 한 탭(PRD 13.5-3)을 고를 여유. 닫기(×)로 언제든 먼저 닫힌다.
+      recordNotice: inline ? null : { progress, accountId, expiresAt: now + 12000 },
     });
   },
   dismissRecordNotice: (recordId) =>

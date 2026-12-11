@@ -22,6 +22,7 @@ import type {
   MarkMealRequest,
   MarkMealsRequest,
   MealBatchResponse,
+  MealFeelingRequest,
   MealRecordResponse,
   MealSlot,
   ProfileRequest,
@@ -316,6 +317,24 @@ export async function markMealsEaten(userId: string, input: MarkMealsRequest): P
   }
 }
 
+/**
+ * 먹고 나서 한 탭 — 방금 남긴 한 끼(묶음이면 항목 전부)에 든든·적당·허전을 붙인다(PRD 13.5-3).
+ * 다시 누르면 바뀌고, null이면 지운다. 씨앗·스트릭은 건드리지 않는다 — 반응은 보상이 아니라
+ * 다음 한 끼를 고를 때 쓰는 정보다(PRD 13.4). 내 기록만 바뀌고, 바꿀 게 하나도 없으면 404.
+ */
+export async function setMealFeeling(
+  userId: string,
+  input: MealFeelingRequest,
+): Promise<{ updated: number }> {
+  const ids = [...new Set(input.recordIds)];
+  const res = await db.mealRecord.updateMany({
+    where: { id: { in: ids }, userId },
+    data: { feeling: input.feeling },
+  });
+  if (res.count === 0) throw new AppError("NOT_FOUND", messages.error.NOT_FOUND, 404);
+  return { updated: res.count };
+}
+
 /** 오늘(KST 자정 이후) 먹은 끼니 — 마이 '오늘의 기록' 스트립. 이른 순. detail이면 kcal 포함(#4). */
 export async function listTodayMeals(userId: string): Promise<TodayMealResponse[]> {
   const since = kstDayStart();
@@ -487,7 +506,7 @@ export async function listMealCombos(userId: string, limit = 3): Promise<MealCom
     where: { userId, eatenAt: { gte: since } },
     orderBy: { eatenAt: "desc" },
     take: 300,
-    select: { mode: true, refId: true, title: true, slot: true, eatenAt: true },
+    select: { mode: true, refId: true, title: true, slot: true, eatenAt: true, feeling: true },
   });
   const titles = await resolveMealTitles(rows);
   return rankRecentCombos(
@@ -497,6 +516,7 @@ export async function listMealCombos(userId: string, limit = 3): Promise<MealCom
       title: (r.refId ? titles.get(r.refId) : r.title) ?? null,
       slot: r.slot,
       eatenAt: r.eatenAt.toISOString(),
+      feeling: r.feeling,
     })),
     limit,
   );

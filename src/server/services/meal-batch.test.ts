@@ -72,6 +72,11 @@ function client(s: State) {
       },
       findMany: async ({ where }: { where: Record<string, unknown> }) =>
         s.mealRecords.filter((r) => match(r, where)),
+      updateMany: async ({ where, data }: { where: Record<string, unknown>; data: Record<string, unknown> }) => {
+        const rows = s.mealRecords.filter((r) => match(r, where));
+        rows.forEach((r) => Object.assign(r, data));
+        return { count: rows.length };
+      },
     },
     streak: {
       findUnique: async ({ where }: { where: { userId: string } }) => s.streaks[where.userId] ?? null,
@@ -127,7 +132,7 @@ vi.mock("@/server/db", () => ({
 }));
 vi.mock("@/server/storage/photo-storage", () => ({ signMealPhoto: async () => null }));
 
-const { markMealsEaten } = await import("./record.service");
+const { markMealsEaten, setMealFeeling } = await import("./record.service");
 const { eatPlans } = await import("./plan.service");
 
 const USER = "user-1";
@@ -252,5 +257,36 @@ describe("오늘 계획 한 줄 '먹었어요'", () => {
   it("다른 사람 계획은 건드리지 못한다", async () => {
     h.state.plannedMeals = [{ ...todayPlan("p1", "즉석밥"), userId: "someone" }];
     await expect(eatPlans(USER, ["p1"])).rejects.toMatchObject({ status: 403 });
+  });
+});
+
+describe("먹고 나서 한 탭 (PRD 13.5-3)", () => {
+  beforeEach(reset);
+
+  it("묶음으로 남긴 한 끼 전체에 반응이 붙고, 씨앗·스트릭은 그대로", async () => {
+    const res = await markMealsEaten(USER, combo("key-feel-0001"));
+    const seeds = h.state.users[USER].mochiSeeds;
+    const streak = structuredClone(h.state.streaks[USER]);
+    await setMealFeeling(USER, { recordIds: res.recordIds, feeling: "full" });
+    expect(h.state.mealRecords.map((r) => r.feeling)).toEqual(["full", "full", "full"]);
+    expect(h.state.users[USER].mochiSeeds).toBe(seeds);
+    expect(h.state.streaks[USER]).toEqual(streak);
+  });
+
+  it("다시 누르면 바뀌고, null이면 지운다", async () => {
+    const res = await markMealsEaten(USER, combo("key-feel-0002"));
+    await setMealFeeling(USER, { recordIds: res.recordIds, feeling: "full" });
+    await setMealFeeling(USER, { recordIds: res.recordIds, feeling: "light" });
+    expect(h.state.mealRecords.every((r) => r.feeling === "light")).toBe(true);
+    await setMealFeeling(USER, { recordIds: res.recordIds, feeling: null });
+    expect(h.state.mealRecords.every((r) => r.feeling === null)).toBe(true);
+  });
+
+  it("남의 기록에는 붙지 않는다", async () => {
+    const res = await markMealsEaten(USER, combo("key-feel-0003"));
+    await expect(setMealFeeling("someone", { recordIds: res.recordIds, feeling: "full" })).rejects.toMatchObject({
+      status: 404,
+    });
+    expect(h.state.mealRecords.every((r) => r.feeling === undefined)).toBe(true);
   });
 });

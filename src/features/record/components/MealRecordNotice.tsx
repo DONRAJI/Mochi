@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { useMe } from "@/features/auth/hooks/useAuth";
 import { useMochiStore } from "@/store/mochi";
 import { RecordSeedProgress } from "./RecordSeedProgress";
+import { MealFeelingPicker } from "./MealFeelingPicker";
 
 export function MealRecordNotice() {
   const notice = useMochiStore((state) => state.recordNotice);
@@ -38,6 +39,12 @@ export function MealRecordNotice() {
           ×
         </button>
       </div>
+      {/* 먹고 나서 한 탭(선택, PRD 13.5-3). key — 새 기록 알림이 뜨면 고른 표시를 비운다. */}
+      <MealFeelingPicker
+        key={notice.progress.recordId}
+        recordIds={notice.progress.recordIds ?? [notice.progress.recordId]}
+        className="mt-2"
+      />
       <RecordSeedProgress
         progress={notice.progress}
         onNavigate={() => dismiss(notice.progress.recordId)}

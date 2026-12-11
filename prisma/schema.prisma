@@ -406,6 +406,13 @@ model IngredientMaster {
 }
 
 // ── record ─────────────────────────────────────────────────
+/// 먹고 나서 어땠는지 — 든든(full)·적당(okay)·허전(light). 적게 먹은 걸 칭찬하는 값이 아니다(PRD 13.4).
+enum MealFeeling {
+  full
+  okay
+  light
+}
+
 model MealRecord {
   id       String    @id @default(cuid())
   userId   String    @map("user_id")
@@ -421,6 +428,8 @@ model MealRecord {
   eatenAt  DateTime  @default(now()) @map("eaten_at")
   /// 묶음 기록의 재시도 중복 방지 키(묶음의 첫 항목에만) — 같은 저장 요청은 한 번만 처리(PRD 13.5-2)
   requestKey String? @map("request_key")
+  /// 먹고 나서 한 탭(선택) — 든든·적당·허전. 다음 한 끼 고르기에 다시 쓴다(PRD 13.5-3). 보상과 무관.
+  feeling  MealFeeling?
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
