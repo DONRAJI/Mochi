@@ -7,6 +7,7 @@ import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import { MochiAvatar } from "@/components/ui/MochiAvatar";
 import { RecordSeedProgress } from "@/features/record/components/RecordSeedProgress";
+import { MealFeelingPicker } from "@/features/record/components/MealFeelingPicker";
 import { useMarkMealEaten, useMarkMealWithPhoto } from "@/features/record/hooks/useRecord";
 import { resizeImage } from "@/features/record/photo";
 import { estimateSlot, SLOT_LABEL } from "@/features/record/slot";
@@ -115,6 +116,8 @@ export function RecipeDetailModal({
               {SLOT_LABEL[result.slot as MealSlot]}으로{" "}
               {result.cardAcquired ? "기록했어요 · 첫 발견! 🎉" : "기록했어요 😊"}
             </p>
+            {/* 먹고 나서 한 탭(선택, PRD 13.5-3) — 여기서 기록하면 하단 알림이 안 떠서 같은 걸 둔다 */}
+            <MealFeelingPicker key={result.recordId} recordIds={[result.recordId]} />
             <div className="w-full rounded-mochi-sm bg-cream-100 p-3">
               <RecordSeedProgress progress={result} onNavigate={close} />
             </div>
