@@ -15,7 +15,7 @@ function subscribe(onChange: () => void) {
   };
 }
 
-export function useCollectionPreference(name: "card-wish" | "table") {
+export function useCollectionPreference(name: "card-wish" | "table" | "housing-layout") {
   const { data: me } = useMe();
   const key = me ? `mochi:${name}:${me.id}` : null;
   const getValue = useCallback(() => {

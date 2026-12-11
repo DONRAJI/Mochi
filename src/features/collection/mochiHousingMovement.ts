@@ -1,0 +1,56 @@
+import { housingCell, housingCoordinates, housingPath, nearestHousingCell } from "./mochiHousingGrid";
+
+export const HOUSING_MOVE_MS = 780;
+
+const SPAWNS = [housingCell(1, 5), housingCell(6, 2), housingCell(5, 6), housingCell(2, 1)];
+const DESTINATIONS = [
+  housingCell(2, 2), housingCell(5, 5), housingCell(1, 3), housingCell(6, 4),
+  housingCell(1, 6), housingCell(6, 1), housingCell(4, 6), housingCell(3, 1),
+];
+
+export interface HousingResident {
+  cell: number;
+  from: number | null;
+  target: number;
+  rest: boolean;
+  facingRight: boolean;
+}
+
+export function spawnHousingResidents(count: number, furniture: ReadonlySet<number>): HousingResident[] {
+  const blocked = new Set(furniture);
+  return SPAWNS.slice(0, count).map((spawn, index) => {
+    const cell = nearestHousingCell(spawn, blocked);
+    blocked.add(cell);
+    return { cell, from: null, target: index, rest: false, facingRight: false };
+  });
+}
+
+export function residentOccupied(residents: readonly HousingResident[]) {
+  return new Set(residents.flatMap(({ cell, from }) => from === null ? [cell] : [cell, from]));
+}
+
+export function advanceHousingResidents(residents: HousingResident[], furniture: ReadonlySet<number>, paused: ReadonlySet<number>) {
+  // Reserve the other characters' occupied cells and every destination chosen during this beat.
+  const reserved = new Set([...furniture, ...residentOccupied(residents)]);
+  return residents.map((resident, index) => {
+    if (paused.has(index) || resident.from !== null) return resident;
+    if (resident.rest) return { ...resident, rest: false };
+    for (let offset = 0; offset < DESTINATIONS.length; offset++) {
+      const target = (resident.target + offset) % DESTINATIONS.length;
+      const goal = DESTINATIONS[target];
+      const [step] = housingPath(resident.cell, goal, reserved);
+      if (step === undefined) continue;
+      reserved.add(step);
+      const [oldX, oldY] = housingCoordinates(resident.cell);
+      const [newX, newY] = housingCoordinates(step);
+      return {
+        cell: step,
+        from: resident.cell,
+        facingRight: newX - newY > oldX - oldY,
+        target: step === goal ? (target + 1) % DESTINATIONS.length : target,
+        rest: step === goal,
+      };
+    }
+    return resident;
+  });
+}
