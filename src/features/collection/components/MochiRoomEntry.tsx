@@ -2,20 +2,24 @@
 
 import { useEffect, useState } from "react";
 import Image from "next/image";
+import { useSearchParams } from "next/navigation";
 import { useReducedMotion } from "framer-motion";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Sheet } from "@/components/ui/Sheet";
 import { cn } from "@/lib/utils";
 import { useCollectionPreference } from "../hooks/useCollectionPreference";
-import { hasRoomCharacter } from "../mochiHousingCharacters";
+import { hasRoomCharacter, type RoomCharacterId } from "../mochiHousingCharacters";
+import { readHousingLayout } from "../mochiHousingGrid";
 import { readTable, TABLE_SEATS, toggleTableCard } from "../mochiTable";
-import { syncTableWidget } from "../tableWidget";
+import { ROOM_WIDGET_QUERY, syncTableWidget } from "../tableWidget";
 import type { MochiCardResponse } from "../types";
 import { MochiHousing } from "./MochiHousing";
 
 export function MochiRoomEntry({ cards }: { cards: MochiCardResponse[] }) {
   const { value, save, ready } = useCollectionPreference("table");
+  const { value: layout, save: saveLayout, ready: layoutReady } = useCollectionPreference("housing-layout");
+  const fromWidget = useSearchParams().get(ROOM_WIDGET_QUERY) === "1";
   const reduceMotion = useReducedMotion();
   const owned = cards.filter((card) => card.acquired);
   const byId = new Map(owned.map((card) => [card.id, card]));
@@ -26,8 +30,8 @@ export function MochiRoomEntry({ cards }: { cards: MochiCardResponse[] }) {
   const roomCards = seats.flatMap((id) => {
     const card = id ? byId.get(id) : undefined;
     return card ? [card] : [];
-  });
-  const widgetSnapshot = JSON.stringify(seats.map((id) => id ? byId.get(id)?.imageUrl ?? null : null));
+  }).filter(hasRoomCharacter);
+  const widgetResidents = JSON.stringify(roomCards.map(({ id }) => id));
 
   useEffect(() => {
     if (window.location.hash === "#mochi-table") {
@@ -36,11 +40,19 @@ export function MochiRoomEntry({ cards }: { cards: MochiCardResponse[] }) {
   }, []);
 
   useEffect(() => {
-    if (!ready) return;
+    if (!ready || !layoutReady) return;
     const controller = new AbortController();
-    void syncTableWidget(JSON.parse(widgetSnapshot), controller.signal).catch(() => {});
+    void syncTableWidget(JSON.parse(widgetResidents) as RoomCharacterId[], readHousingLayout(layout), controller.signal).catch(() => {});
     return () => controller.abort();
-  }, [ready, widgetSnapshot]);
+  }, [ready, layoutReady, layout, widgetResidents]);
+
+  function closeRoom() {
+    setRoomOpen(false);
+    if (!fromWidget) return;
+    const url = new URL(window.location.href);
+    url.searchParams.delete(ROOM_WIDGET_QUERY);
+    window.history.replaceState(null, "", url);
+  }
 
   return (
     <Card id="mochi-table" className="flex scroll-mt-4 flex-col gap-3">
@@ -60,11 +72,13 @@ export function MochiRoomEntry({ cards }: { cards: MochiCardResponse[] }) {
         )}
       </div>
 
-      {roomOpen && <MochiHousing cards={roomCards} still={!!reduceMotion} onClose={() => setRoomOpen(false)} />}
+      {(roomOpen || fromWidget) && layoutReady && (
+        <MochiHousing cards={roomCards} still={!!reduceMotion} layout={layout} saveLayout={saveLayout} onClose={closeRoom} />
+      )}
 
       <Sheet open={draft !== null} onClose={() => setDraft(null)} title="함께할 모찌 고르기">
         <p className="text-sm text-cocoa-soft">한 장부터 네 장까지 고를 수 있어요 · {selectedCount}/{TABLE_SEATS}</p>
-        <p className="mb-3 text-xs text-cocoa-soft">‘모찌 방’ 표시가 붙은 모찌는 방과 위젯에, 다른 모찌는 위젯에 나와요.</p>
+        <p className="mb-3 text-xs text-cocoa-soft">방에 초대한 모찌는 홈 화면 위젯에서도 만날 수 있어요.</p>
         <div className="grid grid-cols-3 gap-2">
           {owned.map((card) => {
             const selected = draft?.includes(card.id) ?? false;

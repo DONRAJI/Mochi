@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { TABLE_WIDGET_URL } from "@/features/collection/tableWidget";
+import { ROOM_WIDGET_QUERY, TABLE_WIDGET_URL } from "@/features/collection/tableWidget";
 import {
   isNativeApp,
   nativePlatform,
@@ -70,18 +70,23 @@ export function NativeShellBridge() {
       else handles.push(h);
     });
 
-    function openMochiTable(url?: string) {
+    function openMochiRoom(url?: string) {
       if (disposed || url !== TABLE_WIDGET_URL) return;
-      if (window.location.pathname === "/collection" && window.location.hash === "#mochi-table") return;
-      router.push("/collection#mochi-table");
+      if (window.location.pathname === "/collection") {
+        const current = new URL(window.location.href);
+        current.searchParams.set(ROOM_WIDGET_QUERY, "1");
+        window.history.replaceState(null, "", current);
+        return;
+      }
+      router.push(`/collection?${ROOM_WIDGET_QUERY}=1`, { scroll: false });
     }
-    void listenNative<"appUrlOpen", { url: string }>(app, "appUrlOpen", ({ url }) => openMochiTable(url)).then((h) => {
+    void listenNative<"appUrlOpen", { url: string }>(app, "appUrlOpen", ({ url }) => openMochiRoom(url)).then((h) => {
       if (!h) return;
       if (disposed) removeHandle(h);
       else handles.push(h);
     });
     void Promise.resolve(app?.getLaunchUrl?.())
-      .then((launch) => openMochiTable(launch?.url))
+      .then((launch) => openMochiRoom(launch?.url))
       .catch(() => {});
 
     // 외부 링크(레시피 원문 등)는 시스템 브라우저로 — WebView 안에서 열리면 돌아올 길이 없다.

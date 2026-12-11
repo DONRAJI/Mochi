@@ -1,9 +1,12 @@
 import { isNativeApp, nativePlatform, nativePlugins } from "@/features/notify/native";
+import { ROOM_CHARACTERS, type RoomCharacterId } from "./mochiHousingCharacters";
+import { housingNavigationBlocked, type HousingLayout } from "./mochiHousingGrid";
+import { spawnHousingResidents } from "./mochiHousingMovement";
+import { ROOM_BACKGROUND, ROOM_GRID_LINES, roomFurnitureSprites, roomResidentSprite } from "./mochiHousingScene";
+
 export const TABLE_WIDGET_URL = "mochi://table";
-const WIDGET_POSTERS = new Map([
-  ["ramen", "/mochi/table/ramen-cheek.webp"],
-  ["hotteok", "/mochi/table/hotteok-honey.webp"],
-]);
+export const ROOM_WIDGET_QUERY = "room";
+const SHEET_SIZE = 320;
 let snapshotVersion = 0;
 
 function widget() {
@@ -22,39 +25,66 @@ async function decodeImage(src: string) {
   return image;
 }
 
-async function widgetSeatImage(url: string | null) {
-  if (!url) return null;
-  const match = /^\/mochi-cards\/([a-z0-9-]+)\.webp$/.exec(url);
-  if (!match) return null;
-  const poster = WIDGET_POSTERS.get(match[1]);
-  return poster ? decodeImage(poster).catch(() => decodeImage(url)) : decodeImage(url);
+function pixel(percent: string | number) {
+  return (typeof percent === "string" ? Number.parseFloat(percent) : percent) * SHEET_SIZE / 100;
 }
 
-/** 안드로이드 홈 화면에는 선택한 모찌 그림만 공유한다. */
-export async function syncTableWidget(seats: (string | null)[], signal: AbortSignal) {
+function png(canvas: HTMLCanvasElement) {
+  return canvas.toDataURL("image/png").split(",")[1];
+}
+
+/** 앱 방의 가구와 모찌 시작 위치를 같은 투영과 겹침 순서로 그린다. */
+export async function syncTableWidget(ids: RoomCharacterId[], layout: HousingLayout, signal: AbortSignal) {
   const target = widget();
   if (!target) return;
   const version = ++snapshotVersion;
-  if (!seats.some(Boolean)) {
-    await target.clear();
-    return;
-  }
-
-  const art = await Promise.all(seats.map(widgetSeatImage));
-  if (signal.aborted || version !== snapshotVersion) return;
+  const current = () => !signal.aborted && version === snapshotVersion;
+  const residents = spawnHousingResidents(ids.length, housingNavigationBlocked(layout));
+  const sprites = [
+    ...roomFurnitureSprites(layout),
+    ...residents.map(({ cell }, i) => ({ ...roomResidentSprite(cell), image: ROOM_CHARACTERS[ids[i]].images.front, resident: true })),
+  ].sort((a, b) => a.depth - b.depth);
+  const files = [...new Set([ROOM_BACKGROUND, ...sprites.map(({ image }) => image)])];
+  const images = new Map(await Promise.all(files.map(async (file) => [file, await decodeImage(file)] as const)));
+  if (!current()) return;
 
   const canvas = document.createElement("canvas");
-  canvas.width = 320;
-  canvas.height = 184;
+  canvas.width = canvas.height = SHEET_SIZE;
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
-  art.forEach((image, index) => {
-    if (!image) return;
-    const size = 92;
-    const x = (index % 2) * 160 + 34;
-    const y = Math.floor(index / 2) * size;
-    ctx.drawImage(image, x, y, size, size);
-  });
-  const png = canvas.toDataURL("image/png").split(",")[1];
-  await target.update({ png });
+  ctx.drawImage(images.get(ROOM_BACKGROUND)!, 0, 0, SHEET_SIZE, SHEET_SIZE);
+  ctx.strokeStyle = "rgba(107,91,83,.15)";
+  ctx.beginPath();
+  for (const { start, end } of ROOM_GRID_LINES) {
+    ctx.moveTo(pixel(start.left), pixel(start.top));
+    ctx.lineTo(pixel(end.left), pixel(end.top));
+  }
+  ctx.stroke();
+
+  for (const sprite of sprites) {
+    const x = pixel(sprite.left);
+    const y = pixel(sprite.top);
+    const width = pixel(sprite.width);
+    if ("resident" in sprite) {
+      ctx.beginPath();
+      ctx.fillStyle = "rgba(107,91,83,.12)";
+      ctx.ellipse(x, y, width * .29, width * .045, 0, 0, 2 * Math.PI);
+      ctx.fill();
+    }
+    ctx.drawImage(images.get(sprite.image)!, x - width / 2, y - width * sprite.baseline, width, width);
+  }
+
+  try {
+    await target.update({ png: png(canvas) });
+  } catch {
+    if (!current()) return;
+    // 이전 앱 셸은 기존 위젯 크기만 받는다.
+    const previous = document.createElement("canvas");
+    previous.width = SHEET_SIZE;
+    previous.height = 184;
+    const previousCtx = previous.getContext("2d");
+    if (!previousCtx) return;
+    previousCtx.drawImage(canvas, (SHEET_SIZE - previous.height) / 2, 0, previous.height, previous.height);
+    await target.update({ png: png(previous) });
+  }
 }

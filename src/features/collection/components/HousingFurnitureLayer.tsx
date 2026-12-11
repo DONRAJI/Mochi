@@ -1,11 +1,11 @@
 import Image from "next/image";
 import { cn } from "@/lib/utils";
 import {
-  canPlaceFurniture, footprint, FURNITURE_BASELINE, FURNITURE_IDS, furnitureFront, HOUSING_CELLS, HOUSING_CELL_HEIGHT, HOUSING_CELL_WIDTH,
-  HOUSING_FURNITURE, HOUSING_GRID_LINE_ANGLE, HOUSING_GRID_LINE_WIDTH, HOUSING_GRID_SIZE,
-  housingCoordinates, housingDepth, projectHousingCell, projectHousingPoint,
+  canPlaceFurniture, footprint, HOUSING_CELLS, HOUSING_CELL_HEIGHT, HOUSING_CELL_WIDTH,
+  HOUSING_GRID_LINE_ANGLE, HOUSING_GRID_LINE_WIDTH, housingCoordinates, projectHousingCell,
   type HousingFurniture, type HousingLayout,
 } from "../mochiHousingGrid";
+import { ROOM_GRID_LINES, roomFurnitureSprites } from "../mochiHousingScene";
 
 export function HousingFurnitureLayer({ layout, selected, occupied, place }: {
   layout: HousingLayout;
@@ -19,27 +19,18 @@ export function HousingFurnitureLayer({ layout, selected, occupied, place }: {
   return (
     <>
       <div aria-hidden="true" className="pointer-events-none absolute inset-0">
-        {Array.from({ length: HOUSING_GRID_SIZE - 1 }, (_, offset) => offset + 1).flatMap((index) => [
-          { start: projectHousingPoint([0, index]), angle: HOUSING_GRID_LINE_ANGLE },
-          { start: projectHousingPoint([index, 0]), angle: 180 - HOUSING_GRID_LINE_ANGLE },
-        ]).map(({ start, angle }) => (
-          <span key={`${start.left}-${angle}`} className="absolute h-px origin-left bg-cocoa/15"
-            style={{ ...start, width: `${HOUSING_GRID_LINE_WIDTH}%`, transform: `rotate(${angle}deg)` }} />
+        {ROOM_GRID_LINES.map(({ start, reverse }) => (
+          <span key={`${start.left}-${start.top}`} className="absolute h-px origin-left bg-cocoa/15"
+            style={{ ...start, width: `${HOUSING_GRID_LINE_WIDTH}%`,
+              transform: `rotate(${reverse ? 180 - HOUSING_GRID_LINE_ANGLE : HOUSING_GRID_LINE_ANGLE}deg)` }} />
         ))}
       </div>
-      {FURNITURE_IDS.map((id) => {
-        const cell = layout[id];
-        if (cell === null) return null;
-        const item = HOUSING_FURNITURE[id];
-        const front = projectHousingPoint(furnitureFront(id, cell));
-        return (
+      {roomFurnitureSprites(layout).map(({ id, image, left, top, width, baseline, depth }) => (
           <div key={id} className="pointer-events-none absolute aspect-square"
-            style={{ ...front, width: `${item.width}%`, transform: `translate(-50%, ${-FURNITURE_BASELINE * 100}%)`,
-              zIndex: housingDepth(cell) + (item.size * 2 - 2) * 4 }}>
-            <Image src={item.image} alt="" fill sizes="96px" draggable={false} className="object-contain" />
+            style={{ left, top, width: `${width}%`, transform: `translate(-50%, ${-baseline * 100}%)`, zIndex: depth }}>
+            <Image src={image} alt="" fill sizes="96px" draggable={false} className="object-contain" />
           </div>
-        );
-      })}
+      ))}
       {selected && (
         <div className="pointer-events-none absolute inset-0 z-[100]" aria-label="가구를 놓을 바닥 격자">
           {HOUSING_CELLS.map((cell) => {

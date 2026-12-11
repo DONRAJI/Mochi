@@ -4,15 +4,14 @@ import Image from "next/image";
 import { motion } from "framer-motion";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
-import { useCollectionPreference } from "../hooks/useCollectionPreference";
 import {
-  canPlaceFurniture, FURNITURE_IDS, HOUSING_FURNITURE, housingDepth, housingNavigationBlocked,
-  projectHousingCell, readHousingLayout, saveHousingLayout, type HousingFurniture,
+  canPlaceFurniture, FURNITURE_IDS, HOUSING_FURNITURE, housingNavigationBlocked,
+  readHousingLayout, saveHousingLayout, type HousingFurniture,
 } from "../mochiHousingGrid";
-import { hasRoomCharacter, ROOM_CHARACTERS, type RoomCard } from "../mochiHousingCharacters";
+import { ROOM_CHARACTERS, type RoomCard } from "../mochiHousingCharacters";
+import { ROOM_BACKGROUND, roomResidentSprite } from "../mochiHousingScene";
 import { advanceHousingResidents, HOUSING_MOVE_MS, residentOccupied, spawnHousingResidents, type HousingResident } from "../mochiHousingMovement";
 import { housingGreetingFacing, housingTurnSeconds } from "../mochiHousingFacing";
-import type { MochiCardResponse } from "../types";
 import { HousingFacingSprite } from "./HousingFacingSprite";
 import { HousingFurnitureLayer } from "./HousingFurnitureLayer";
 import { hasHousingAction, HousingCharacterAction, replacesHousingBody, useHousingActionReady } from "./HousingCharacterAction";
@@ -53,6 +52,7 @@ function RoomMochi({ card, resident, index, still, editing, greeted, onGreeting 
 }) {
   const { id } = card;
   const character = ROOM_CHARACTERS[id];
+  const { left, top, width, baseline, depth } = roomResidentSprite(resident.cell);
   const walking = resident.from !== null && !still;
   const greeting = greeted && !walking && !editing;
   const gliding = character.travel === "glide";
@@ -80,10 +80,10 @@ function RoomMochi({ card, resident, index, still, editing, greeted, onGreeting 
   return (
     <motion.div
       initial={false}
-      animate={projectHousingCell(resident.cell)}
+      animate={{ left, top }}
       transition={{ delay: movementDelay, duration: still ? 0 : moveSeconds, ease: TRAVEL_EASE }}
-      className="absolute aspect-square w-[15.5%] max-w-[5rem] -translate-x-1/2 -translate-y-[87%]"
-      style={{ zIndex: housingDepth(resident.cell) + 1 }}
+      className="absolute aspect-square max-w-[5rem]"
+      style={{ width: `${width}%`, x: "-50%", y: `${-baseline * 100}%`, zIndex: depth }}
     >
       <motion.div aria-hidden="true" className="absolute bottom-[9%] left-[21%] h-2 w-[58%] rounded-full bg-cocoa/15 blur-sm"
         animate={walking && !gliding ? { scaleX: [1, .73, 1], opacity: [1, .6, 1] } : { scaleX: 1, opacity: 1 }}
@@ -96,7 +96,7 @@ function RoomMochi({ card, resident, index, still, editing, greeted, onGreeting 
         className="absolute inset-0 rounded-mochi-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cocoa"
       >
         <motion.span className="absolute inset-0 origin-bottom"
-          style={{ transformOrigin: "50% 87%" }}
+          style={{ transformOrigin: `50% ${baseline * 100}%` }}
           animate={still ? REST_POSE : pose}
           transition={walking ? { delay: movementDelay, duration: moveSeconds, ease: "easeInOut" }
             : { delay: greeting ? turnSeconds : 0, duration: greeting && !still ? character.duration / 1000 - turnSeconds : .2, ease: "easeInOut" }}>
@@ -179,7 +179,7 @@ function HousingFloor({ cards, still, visible, initialLayout, saveLayout }: {
   return (
     <>
       <div className="relative isolate aspect-square overflow-hidden rounded-mochi bg-butter-soft">
-        <Image src="/mochi/table/dining-room-expanded.webp" alt="" fill sizes="(max-width: 576px) 96vw, 560px"
+        <Image src={ROOM_BACKGROUND} alt="" fill sizes="(max-width: 576px) 96vw, 560px"
           className="pointer-events-none select-none object-fill" loading="eager" draggable={false} />
         <HousingFurnitureLayer layout={layout} selected={selected} occupied={occupied} place={updateFurniture} />
         {cards.map((card, index) => (
@@ -215,16 +215,16 @@ function HousingFloor({ cards, still, visible, initialLayout, saveLayout }: {
   );
 }
 
-export function MochiHousing({ cards, still, onClose }: {
-  cards: MochiCardResponse[];
+export function MochiHousing({ cards, still, layout, saveLayout, onClose }: {
+  cards: RoomCard[];
   still: boolean;
+  layout: string | null;
+  saveLayout: (layout: string) => void;
   onClose: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const title = useId();
   const [visible, setVisible] = useState(true);
-  const residents = cards.filter(hasRoomCharacter);
-  const { value, save, ready } = useCollectionPreference("housing-layout");
 
   useEffect(() => {
     if (dialog.current && !dialog.current.open) dialog.current.showModal();
@@ -244,8 +244,8 @@ export function MochiHousing({ cards, still, onClose }: {
           ×
         </button>
       </div>
-      {ready && <HousingFloor key={residents.map((card) => card.id).join(",")} cards={residents}
-        still={still} visible={visible} initialLayout={value} saveLayout={save} />}
+      <HousingFloor key={cards.map((card) => card.id).join(",")} cards={cards}
+        still={still} visible={visible} initialLayout={layout} saveLayout={saveLayout} />
     </dialog>
   );
 }

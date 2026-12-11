@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import Image from "next/image";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
@@ -113,7 +113,9 @@ export function MochiCollectionScreen() {
             </Card>
           )}
 
-          <MochiRoomEntry cards={[...cards, ...seasonalCards]} />
+          <Suspense fallback={null}>
+            <MochiRoomEntry cards={[...cards, ...seasonalCards]} />
+          </Suspense>
           <CompleteGauge have={acquired} total={total} />
 
           <div className="grid grid-cols-3 gap-3">
