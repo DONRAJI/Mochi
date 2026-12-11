@@ -5,6 +5,7 @@ import type {
   MarkMealRequest,
   MarkMealsRequest,
   MealBatchResponse,
+  MealFeelingRequest,
   MealRecordResponse,
   ProfileRequest,
   ProfileResponse,
@@ -17,6 +18,14 @@ import type {
 
 export function fetchMealCombos(): Promise<MealCombo[]> {
   return fetcher<MealCombo[]>("/api/records/frequent");
+}
+
+/** 먹고 나서 한 탭 — 방금 남긴 한 끼에 든든·적당·허전(PRD 13.5-3). */
+export function setMealFeeling(input: MealFeelingRequest): Promise<{ updated: number }> {
+  return fetcher<{ updated: number }>("/api/records/meals/feeling", {
+    method: "PATCH",
+    body: JSON.stringify(input),
+  });
 }
 
 /** 다시 먹을 한 끼를 지금 먹었어요 — 같은 requestKey로 재시도하면 서버가 한 번만 처리한다. */

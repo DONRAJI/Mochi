@@ -120,7 +120,26 @@ export interface MealBatchResponse extends MealRecordResponse {
 export type MealSeedProgress = Pick<
   MealRecordResponse,
   "recordId" | "seedsEarned" | "seedsToDraw" | "canDraw"
->;
+> & {
+  /** 한 끼로 함께 남은 기록들(묶음 기록) — '어땠어요?' 반응을 한 끼 전체에 붙인다. 없으면 recordId 하나. */
+  recordIds?: string[];
+};
+
+/** 먹고 나서 한 탭(PRD 13.5-3) — 든든·적당·허전. 선택이고, 씨앗·칭찬과 무관하다(PRD 13.4). */
+export const MEAL_FEELINGS = ["full", "okay", "light"] as const;
+export type MealFeeling = (typeof MEAL_FEELINGS)[number];
+export const MEAL_FEELING_LABEL: Record<MealFeeling, string> = {
+  full: "든든",
+  okay: "적당",
+  light: "허전",
+};
+
+/** 방금 남긴 한 끼에 반응 붙이기(바꾸기·지우기 포함). 한 끼 = 묶음 기록의 항목들. */
+export const mealFeelingSchema = z.object({
+  recordIds: z.array(z.string().min(1).max(40)).min(1).max(12),
+  feeling: z.enum(MEAL_FEELINGS).nullable(),
+});
+export type MealFeelingRequest = z.infer<typeof mealFeelingSchema>;
 
 /** 오늘의 끼니 한 줄 (마이 '오늘의 기록' 스트립). */
 export interface TodayMealResponse {

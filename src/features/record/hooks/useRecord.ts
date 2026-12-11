@@ -16,11 +16,19 @@ import {
   fetchMealHistory,
   fetchMealCombos,
   markMealsEaten,
+  setMealFeeling,
 } from "../api/record.api";
 import { useMochiStore } from "@/store/mochi";
 import { useMe } from "@/features/auth/hooks/useAuth";
 import { estimateSlot } from "../slot";
-import type { MarkMealRequest, MarkMealsRequest, MealSeedProgress, MealSlot, ProfileRequest } from "../types";
+import type {
+  MarkMealRequest,
+  MarkMealsRequest,
+  MealFeelingRequest,
+  MealSeedProgress,
+  MealSlot,
+  ProfileRequest,
+} from "../types";
 
 /** queryKey ["record","streak"] — 먹었어요 시 함께 갱신. */
 export function useStreak() {
@@ -41,6 +49,15 @@ export function useMarkMealsEaten() {
   return useMutation({
     mutationFn: (input: MarkMealsRequest) => markMealsEaten(input),
     onSuccess,
+  });
+}
+
+/** 먹고 나서 한 탭 — 반응은 '다시 먹을 한 끼' 순서에만 쓰여 그 목록만 다시 읽는다(씨앗과 무관). */
+export function useSetMealFeeling() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: MealFeelingRequest) => setMealFeeling(input),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["record", "frequent"] }),
   });
 }
 

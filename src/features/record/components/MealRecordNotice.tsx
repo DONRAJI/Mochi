@@ -1,9 +1,14 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useMe } from "@/features/auth/hooks/useAuth";
 import { useMochiStore } from "@/store/mochi";
+import { cn } from "@/lib/utils";
 import { RecordSeedProgress } from "./RecordSeedProgress";
+import { useSetMealFeeling } from "../hooks/useRecord";
+import { MEAL_FEELINGS, MEAL_FEELING_LABEL, type MealFeeling } from "../types";
+
+const FEELING_EMOJI: Record<MealFeeling, string> = { full: "😋", okay: "🙂", light: "🫧" };
 
 export function MealRecordNotice() {
   const notice = useMochiStore((state) => state.recordNotice);
@@ -11,6 +16,9 @@ export function MealRecordNotice() {
   const { data: me } = useMe();
   const recordId = notice?.progress.recordId;
   const expiresAt = notice?.expiresAt;
+  const setFeeling = useSetMealFeeling();
+  // 이 알림(한 끼)에 고른 반응 — 새 기록 알림이 뜨면 비운다.
+  const [picked, setPicked] = useState<{ recordId: string; feeling: MealFeeling } | null>(null);
 
   useEffect(() => {
     if (!recordId || expiresAt === undefined) return;
@@ -37,6 +45,36 @@ export function MealRecordNotice() {
         >
           ×
         </button>
+      </div>
+      {/* 먹고 나서 한 탭(선택, PRD 13.5-3) — 다음에 '다시 먹을 한 끼'를 고를 때 쓴다. 씨앗과 무관. */}
+      <div className="mt-2 flex items-center gap-1.5">
+        <span className="mr-0.5 text-xs text-cocoa-soft">
+          {picked?.recordId === notice.progress.recordId ? "기억해 둘게요" : "어땠어요?"}
+        </span>
+        {MEAL_FEELINGS.map((feeling) => {
+          const on = picked?.recordId === notice.progress.recordId && picked.feeling === feeling;
+          return (
+            <button
+              key={feeling}
+              type="button"
+              aria-pressed={on}
+              onClick={() => {
+                const target = notice.progress.recordId;
+                setPicked({ recordId: target, feeling });
+                setFeeling.mutate(
+                  { recordIds: notice.progress.recordIds ?? [target], feeling },
+                  { onError: () => setPicked((p) => (p?.recordId === target ? null : p)) },
+                );
+              }}
+              className={cn(
+                "rounded-mochi-sm px-2.5 py-1 text-xs transition-transform ease-jelly active:scale-90",
+                on ? "bg-mint text-cocoa" : "bg-cream-100 text-cocoa-soft",
+              )}
+            >
+              {FEELING_EMOJI[feeling]} {MEAL_FEELING_LABEL[feeling]}
+            </button>
+          );
+        })}
       </div>
       <RecordSeedProgress
         progress={notice.progress}
