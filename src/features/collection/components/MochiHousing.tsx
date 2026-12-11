@@ -10,14 +10,18 @@ import {
   projectHousingCell, readHousingLayout, saveHousingLayout, type HousingFurniture,
 } from "../mochiHousingGrid";
 import { advanceHousingResidents, HOUSING_MOVE_MS, residentOccupied, spawnHousingResidents, type HousingResident } from "../mochiHousingMovement";
+import { housingGreetingFacing, housingTurnSeconds } from "../mochiHousingFacing";
 import type { MochiCardResponse } from "../types";
+import { HousingFacingSprite } from "./HousingFacingSprite";
 import { HousingFurnitureLayer } from "./HousingFurnitureLayer";
 
 const TRAVEL_EASE = [0.37, 0, 0.28, 1] as const;
 
 const ROOM_CHARACTERS = {
-  ramen: { body: "/mochi/table/room-ramen.webp", line: "면 한 입 먹어볼까요?", duration: 3900 },
-  hotteok: { body: "/mochi/table/room-hotteok.webp", line: "달콤한 호떡 냄새가 나요!", duration: 2700 },
+  ramen: { images: { front: "/mochi/table/room-ramen.webp", side: "/mochi/table/room-ramen-side.webp", back: "/mochi/table/room-ramen-back.webp" },
+    line: "면 한 입 먹어볼까요?", duration: 3900 },
+  hotteok: { images: { front: "/mochi/table/room-hotteok.webp", side: "/mochi/table/room-hotteok-side.webp", back: "/mochi/table/room-hotteok-back.webp" },
+    line: "달콤한 호떡 냄새가 나요!", duration: 2700 },
 } as const;
 
 type RoomCharacterId = keyof typeof ROOM_CHARACTERS;
@@ -32,19 +36,21 @@ const BOWL_GLIDE = { y: [0, -1, 0], rotate: [0, -2, 0], scaleX: 1, scaleY: 1 };
 const SOFT_HOP = { y: [0, 0, -8, -3, 0, 0], rotate: [0, 0, -3, 2, 0, 0],
   scaleX: [1, 1.1, .94, .98, 1.09, 1], scaleY: [1, .87, 1.08, 1.03, .89, 1] };
 
-function RamenNoodles() {
+function RamenNoodles({ mirrored, delay }: { mirrored: boolean; delay: number }) {
   return (
-    <motion.span aria-hidden="true" className="pointer-events-none absolute left-[48%] top-[28%] aspect-square w-[45%]"
-      initial={{ x: 9, y: 13, rotate: 18, opacity: 0, clipPath: "inset(0 0 42% 0)" }}
-      animate={{
-        x: [9, 12, 9, 2, -5, -5, 8], y: [13, 7, -8, -10, -2, -1, 13],
-        rotate: [18, 6, -8, -8, 3, 14, 18], opacity: [0, 1, 1, 1, 1, 1, 0],
-        clipPath: ["inset(0 0 42% 0)", "inset(0 0 22% 0)", "inset(0 0 0% 0)", "inset(0 0 0% 0)",
-          "inset(0 0 15% 0)", "inset(0 0 51% 0)", "inset(0 0 51% 0)"],
-      }}
-      transition={{ duration: 3.35, times: [0, .13, .36, .53, .68, .84, 1], ease: "easeInOut" }}>
-      <Image src="/mochi/table/room-ramen-noodles.webp" alt="" fill sizes="48px" draggable={false} className="object-contain" />
-    </motion.span>
+    <span className={cn("pointer-events-none absolute inset-0", mirrored && "-scale-x-100")} aria-hidden="true">
+      <motion.span className="absolute left-[48%] top-[28%] aspect-square w-[45%]"
+        initial={{ x: 9, y: 13, rotate: 18, opacity: 0, clipPath: "inset(0 0 42% 0)" }}
+        animate={{
+          x: [9, 12, 9, 2, -5, -5, 8], y: [13, 7, -8, -10, -2, -1, 13],
+          rotate: [18, 6, -8, -8, 3, 14, 18], opacity: [0, 1, 1, 1, 1, 1, 0],
+          clipPath: ["inset(0 0 42% 0)", "inset(0 0 22% 0)", "inset(0 0 0% 0)", "inset(0 0 0% 0)",
+            "inset(0 0 15% 0)", "inset(0 0 51% 0)", "inset(0 0 51% 0)"],
+        }}
+        transition={{ delay, duration: 3.35, times: [0, .13, .36, .53, .68, .84, 1], ease: "easeInOut" }}>
+        <Image src="/mochi/table/room-ramen-noodles.webp" alt="" fill sizes="48px" draggable={false} className="object-contain" />
+      </motion.span>
+    </span>
   );
 }
 
@@ -61,6 +67,11 @@ function RoomMochi({ card, resident, index, still, editing, greeted, onGreeting 
   const walking = resident.from !== null && !still;
   const greeting = greeted && !walking && !editing;
   const inBowl = card.id === "ramen";
+  const facing = greeting ? housingGreetingFacing(resident.facing) : resident.facing;
+  const turnSeconds = still ? 0 : housingTurnSeconds(walking ? resident.previousFacing : resident.facing, facing);
+  const movementDelay = walking ? turnSeconds : 0;
+  const moveSeconds = HOUSING_MOVE_MS / 1000 - movementDelay;
+  const facesRight = facing < 180;
 
   useEffect(() => {
     if (!greeting) return;
@@ -77,36 +88,35 @@ function RoomMochi({ card, resident, index, still, editing, greeted, onGreeting 
     <motion.div
       initial={false}
       animate={projectHousingCell(resident.cell)}
-      transition={{ duration: still ? 0 : HOUSING_MOVE_MS / 1000, ease: TRAVEL_EASE }}
+      transition={{ delay: movementDelay, duration: still ? 0 : moveSeconds, ease: TRAVEL_EASE }}
       className="absolute aspect-square w-[15.5%] max-w-[5rem] -translate-x-1/2 -translate-y-[87%]"
       style={{ zIndex: housingDepth(resident.cell) + 1 }}
     >
       <motion.div aria-hidden="true" className="absolute bottom-[9%] left-[21%] h-2 w-[58%] rounded-full bg-cocoa/15 blur-sm"
         animate={walking && !inBowl ? { scaleX: [1, .73, 1], opacity: [1, .6, 1] } : { scaleX: 1, opacity: 1 }}
-        transition={{ duration: HOUSING_MOVE_MS / 1000 }} />
-      <motion.button
+        transition={{ delay: movementDelay, duration: moveSeconds }} />
+      <button
         type="button"
         aria-label={`${card.name}에게 말 걸기`}
         disabled={editing}
         onClick={() => { if (!greeted) onGreeting(index, true); }}
-        animate={{ rotateY: !inBowl && !still && resident.facingRight ? 180 : 0 }}
-        transition={{ duration: .2, ease: "easeInOut" }}
         className="absolute inset-0 rounded-mochi-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cocoa"
       >
         <motion.span className="absolute inset-0 origin-bottom"
           style={{ transformOrigin: "50% 87%" }}
           animate={still ? REST_POSE : pose}
-          transition={walking ? { duration: HOUSING_MOVE_MS / 1000, ease: "easeInOut" }
-            : { duration: greeting && !still ? character.duration / 1000 : .2, ease: "easeInOut" }}>
-          <Image src={character.body} alt="" fill sizes="80px" draggable={false} className="select-none object-contain" />
+          transition={walking ? { delay: movementDelay, duration: moveSeconds, ease: "easeInOut" }
+            : { delay: greeting ? turnSeconds : 0, duration: greeting && !still ? character.duration / 1000 - turnSeconds : .2, ease: "easeInOut" }}>
+          <HousingFacingSprite images={character.images} facing={facing} seconds={turnSeconds} still={still} />
         </motion.span>
-        {greeting && !still && card.id === "ramen" && <RamenNoodles />}
-      </motion.button>
+        {greeting && !still && card.id === "ramen" && <RamenNoodles mirrored={facesRight} delay={turnSeconds} />}
+      </button>
       {greeting && !still && card.id === "hotteok" && (
-        <motion.span aria-hidden="true" className="pointer-events-none absolute left-1/4 top-1/4 h-3 w-2 rounded-full border-r-2 border-butter-deep"
+        <motion.span aria-hidden="true" className={cn("pointer-events-none absolute top-1/4 h-3 w-2 rounded-full border-r-2 border-butter-deep",
+          facesRight ? "right-1/4" : "left-1/4")}
           initial={{ opacity: 0, y: 0, x: 0 }}
           animate={{ opacity: [0, .9, 0], y: [0, -8, -18], x: [0, 2, 0], rotate: [-14, 8, -12] }}
-          transition={{ duration: 1.05, delay: .24, repeat: 1, repeatDelay: .2, ease: "easeInOut" }} />
+          transition={{ duration: 1.05, delay: .24 + turnSeconds, repeat: 1, repeatDelay: .2, ease: "easeInOut" }} />
       )}
       <div aria-live="polite" className="pointer-events-none absolute bottom-full left-1/2 z-10 w-max max-w-[7rem] -translate-x-1/2">
         {greeting && (
