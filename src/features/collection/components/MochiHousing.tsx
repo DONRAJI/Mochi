@@ -27,7 +27,7 @@ const ROOM_CHARACTERS = {
 type RoomCharacterId = keyof typeof ROOM_CHARACTERS;
 type RoomCard = MochiCardResponse & { id: RoomCharacterId };
 
-function hasRoomCharacter(card: MochiCardResponse): card is RoomCard {
+export function hasRoomCharacter(card: MochiCardResponse): card is RoomCard {
   return Object.hasOwn(ROOM_CHARACTERS, card.id);
 }
 
@@ -204,7 +204,7 @@ function HousingFloor({ cards, still, visible, initialLayout, saveLayout }: {
         </div>
       ) : (
         <div className="mt-2 flex items-center justify-between gap-2 px-1">
-          <p className="text-xs text-cocoa-soft">{cards.length ? "모찌를 누르면 말을 걸 수 있어요." : "라멘이나 호떡 모찌를 식탁에 놓으면 방에서 만날 수 있어요."}</p>
+          <p className="text-xs text-cocoa-soft">{cards.length ? "모찌를 누르면 말을 걸 수 있어요." : "도감에서 라멘이나 호떡 모찌를 고르면 방에서 만날 수 있어요."}</p>
           <button type="button" onClick={() => { setGreeted(new Set()); setSelected("table"); }}
             className="shrink-0 rounded-mochi-sm bg-lavender-soft px-3 py-2 text-sm">가구 배치</button>
         </div>
@@ -236,8 +236,8 @@ export function MochiHousing({ cards, still, onClose }: {
     <dialog ref={dialog} aria-labelledby={title} onClose={onClose}
       className="fixed inset-0 m-auto w-[calc(100%-1rem)] max-w-xl overflow-y-auto rounded-mochi-lg bg-cream p-2 text-cocoa shadow-mochi-lift backdrop:bg-cocoa/40 sm:p-3">
       <div className="mb-2 flex items-center justify-between px-2">
-        <h2 id={title} className="text-xl">나의 식탁</h2>
-        <button type="button" onClick={() => dialog.current?.close()} aria-label="나의 식탁 방 닫기"
+        <h2 id={title} className="text-xl">모찌 방</h2>
+        <button type="button" onClick={() => dialog.current?.close()} aria-label="모찌 방 닫기"
           className="grid size-10 place-items-center rounded-full bg-cream-50 text-2xl shadow-mochi-press">
           ×
         </button>
