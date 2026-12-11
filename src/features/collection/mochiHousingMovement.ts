@@ -2,10 +2,10 @@ import { housingCell, housingCoordinates, housingPath, nearestHousingCell } from
 
 export const HOUSING_MOVE_MS = 780;
 
-const SPAWNS = [housingCell(1, 5), housingCell(6, 2), housingCell(5, 6), housingCell(2, 1)];
+const SPAWNS = [housingCell(2, 6), housingCell(7, 3), housingCell(6, 7), housingCell(3, 2)];
 const DESTINATIONS = [
-  housingCell(2, 2), housingCell(5, 5), housingCell(1, 3), housingCell(6, 4),
-  housingCell(1, 6), housingCell(6, 1), housingCell(4, 6), housingCell(3, 1),
+  housingCell(3, 2), housingCell(6, 7), housingCell(2, 3), housingCell(8, 5),
+  housingCell(2, 8), housingCell(7, 2), housingCell(4, 8), housingCell(4, 1),
 ];
 
 export interface HousingResident {

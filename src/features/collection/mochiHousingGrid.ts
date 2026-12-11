@@ -1,8 +1,9 @@
-export const HOUSING_GRID_SIZE = 8;
+export const HOUSING_GRID_SIZE = 10;
+const PREVIOUS_GRID_SIZE = 8;
 
 export type HousingPoint = readonly [column: number, row: number];
 
-// The four floor corners in dining-room.webp, expressed as a percentage of the stage.
+// The four floor corners in dining-room-expanded.webp, as a percentage of the stage.
 const FLOOR = { center: 50, rear: 40.2, halfWidth: 42.5, halfDepth: 25 };
 
 export function projectHousingPoint([column, row]: HousingPoint) {
@@ -34,18 +35,20 @@ export function housingDepth(cell: number) {
 
 export const HOUSING_CELL_WIDTH = FLOOR.halfWidth * 2 / HOUSING_GRID_SIZE;
 export const HOUSING_CELL_HEIGHT = FLOOR.halfDepth * 2 / HOUSING_GRID_SIZE;
+export const HOUSING_GRID_LINE_WIDTH = Math.hypot(FLOOR.halfWidth, FLOOR.halfDepth);
+export const HOUSING_GRID_LINE_ANGLE = Math.atan2(FLOOR.halfDepth, FLOOR.halfWidth) * 180 / Math.PI;
 
 export const HOUSING_FURNITURE = {
-  table: { label: "작은 식탁", size: 2, image: "/mochi/table/furniture-table.webp", width: 23 },
-  chairA: { label: "의자 1", size: 1, image: "/mochi/table/furniture-chair.webp", width: 13 },
-  chairB: { label: "의자 2", size: 1, image: "/mochi/table/furniture-chair.webp", width: 13 },
+  table: { label: "작은 식탁", size: 2, image: "/mochi/table/furniture-table.webp", width: 19 },
+  chairA: { label: "의자 1", size: 1, image: "/mochi/table/furniture-chair.webp", width: 11 },
+  chairB: { label: "의자 2", size: 1, image: "/mochi/table/furniture-chair.webp", width: 11 },
 } as const;
 
 export type HousingFurniture = keyof typeof HOUSING_FURNITURE;
 export const FURNITURE_IDS: HousingFurniture[] = ["table", "chairA", "chairB"];
 export type HousingLayout = Record<HousingFurniture, number | null>;
 
-const INITIAL_LAYOUT: HousingLayout = { table: housingCell(3, 3), chairA: housingCell(2, 4), chairB: housingCell(5, 3) };
+const INITIAL_LAYOUT: HousingLayout = { table: housingCell(4, 4), chairA: housingCell(3, 5), chairB: housingCell(6, 4) };
 
 export function footprint(id: HousingFurniture, cell: number) {
   if (!Number.isInteger(cell) || cell < 0 || cell >= HOUSING_CELLS.length) return [];
@@ -65,7 +68,18 @@ export function furnitureOccupied(layout: HousingLayout, except?: HousingFurnitu
 export function canPlaceFurniture(layout: HousingLayout, id: HousingFurniture, cell: number, residents: ReadonlySet<number>) {
   const occupied = furnitureOccupied(layout, id);
   const cells = footprint(id, cell);
-  return cells.length > 0 && cells.every((next) => !occupied.has(next) && !residents.has(next));
+  return cells.length > 0 && cells.every((next) => !occupied.has(next) && !residents.has(next) &&
+    adjacentCells(next).every((neighbor) => !residents.has(neighbor)));
+}
+
+export function housingNavigationBlocked(layout: HousingLayout) {
+  const occupied = furnitureOccupied(layout);
+  // A whole tile of clearance keeps the visible body clear of a furniture edge during a hop.
+  return new Set([...occupied, ...[...occupied].flatMap(adjacentCells)]);
+}
+
+export function saveHousingLayout(layout: HousingLayout) {
+  return JSON.stringify({ grid: HOUSING_GRID_SIZE, items: layout });
 }
 
 export function readHousingLayout(value: string | null): HousingLayout {
@@ -73,9 +87,18 @@ export function readHousingLayout(value: string | null): HousingLayout {
   try {
     const data: unknown = JSON.parse(value);
     if (!data || typeof data !== "object" || Array.isArray(data)) return { ...INITIAL_LAYOUT };
+    const wrapped = "grid" in data;
+    const items = wrapped && data.grid === HOUSING_GRID_SIZE && "items" in data ? data.items : data;
+    if (!items || typeof items !== "object" || Array.isArray(items) || (wrapped && items === data)) return { ...INITIAL_LAYOUT };
     const layout: HousingLayout = { table: null, chairA: null, chairB: null };
     for (const id of FURNITURE_IDS) {
-      const cell: unknown = Object.hasOwn(data, id) ? (data as Partial<HousingLayout>)[id] : INITIAL_LAYOUT[id];
+      const stored: unknown = Object.hasOwn(items, id) ? (items as Partial<HousingLayout>)[id] : undefined;
+      let cell = stored === undefined ? INITIAL_LAYOUT[id] : stored;
+      if (!wrapped && typeof stored === "number" && Number.isInteger(stored) && stored >= 0 && stored < PREVIOUS_GRID_SIZE ** 2) {
+        cell = housingCell(stored % PREVIOUS_GRID_SIZE + 1, Math.floor(stored / PREVIOUS_GRID_SIZE) + 1);
+      } else if (!wrapped && typeof stored === "number") {
+        cell = null;
+      }
       if (typeof cell === "number" && canPlaceFurniture(layout, id, cell, new Set())) layout[id] = cell;
     }
     return layout;

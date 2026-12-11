@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  canPlaceFurniture, footprint, furnitureOccupied, HOUSING_GRID_SIZE, housingCell, housingCoordinates,
-  housingPath, projectHousingPoint, readHousingLayout,
+  canPlaceFurniture, footprint, HOUSING_GRID_SIZE, housingCell, housingCoordinates,
+  housingNavigationBlocked, housingPath, projectHousingPoint, readHousingLayout, saveHousingLayout,
 } from "./mochiHousingGrid";
 import { advanceHousingResidents, residentOccupied, spawnHousingResidents } from "./mochiHousingMovement";
 
@@ -19,17 +19,31 @@ describe("모찌 식탁 격자", () => {
   it("식탁은 2×2칸이며 경계, 다른 가구, 모찌와 겹치는 위치에 놓을 수 없다", () => {
     const layout = readHousingLayout(null);
     expect(footprint("table", housingCell(3, 3))).toHaveLength(4);
-    expect(canPlaceFurniture(layout, "table", housingCell(7, 6), new Set())).toBe(false);
-    expect(canPlaceFurniture(layout, "table", housingCell(1, 3), new Set())).toBe(false);
+    expect(canPlaceFurniture(layout, "table", housingCell(9, 6), new Set())).toBe(false);
+    expect(canPlaceFurniture(layout, "table", housingCell(2, 4), new Set())).toBe(false);
     expect(canPlaceFurniture(layout, "table", housingCell(0, 0), new Set([housingCell(0, 1)]))).toBe(false);
     expect(canPlaceFurniture(layout, "table", housingCell(0, 0), new Set())).toBe(true);
   });
 
   it("저장한 가구를 읽을 때 꺼낸 가구와 두 의자를 각각 복원한다", () => {
     const saved = { table: housingCell(0, 0), chairA: null, chairB: housingCell(7, 7) };
-    expect(readHousingLayout(JSON.stringify(saved))).toEqual(saved);
-    const overlaps = readHousingLayout(JSON.stringify({ ...saved, chairA: housingCell(0, 1) }));
+    expect(readHousingLayout(saveHousingLayout(saved))).toEqual(saved);
+    const overlaps = readHousingLayout(saveHousingLayout({ ...saved, chairA: housingCell(0, 1) }));
     expect(overlaps.chairA).toBeNull();
+  });
+
+  it("이전 8×8 배치를 가운데로 옮기고 꺼내 둔 가구는 그대로 제외한다", () => {
+    expect(readHousingLayout(JSON.stringify({ table: 3 * 8 + 3, chairA: null, chairB: 7 * 8 + 7 })))
+      .toEqual({ table: housingCell(4, 4), chairA: null, chairB: housingCell(8, 8) });
+  });
+
+  it("이동 경로는 가구 바로 옆 칸에도 여유를 둔다", () => {
+    const layout = { table: housingCell(4, 4), chairA: null, chairB: null };
+    const blocked = housingNavigationBlocked(layout);
+    expect(blocked.has(housingCell(3, 4))).toBe(true);
+    expect(blocked.has(housingCell(3, 3))).toBe(false);
+    expect(housingPath(housingCell(2, 4), housingCell(7, 4), blocked).length).toBeGreaterThan(7);
+    expect(canPlaceFurniture(layout, "chairA", housingCell(1, 0), new Set([housingCell(2, 0)]))).toBe(false);
   });
 
   it("식탁을 만나면 옆 칸으로 돌아가고 막힌 모서리에서는 경로를 만들지 않는다", () => {
@@ -50,14 +64,14 @@ describe("모찌 식탁 격자", () => {
 
   it("가구를 옮겨도 기어가는 모찌의 출발·도착 칸을 보존하고 새 경로에서 가구를 피한다", () => {
     const layout = readHousingLayout(null);
-    const initial = spawnHousingResidents(2, furnitureOccupied(layout));
-    const first = advanceHousingResidents(initial, furnitureOccupied(layout), new Set([1]));
+    const initial = spawnHousingResidents(2, housingNavigationBlocked(layout));
+    const first = advanceHousingResidents(initial, housingNavigationBlocked(layout), new Set([1]));
     expect(first[0].from).toBe(initial[0].cell);
     expect(first[1]).toBe(initial[1]);
     expect(canPlaceFurniture(layout, "chairA", first[0].from!, residentOccupied(first))).toBe(false);
     expect(canPlaceFurniture(layout, "chairA", first[0].cell, residentOccupied(first))).toBe(false);
     const chair = housingCell(1, 3);
-    const updated = furnitureOccupied({ ...layout, chairA: chair });
+    const updated = housingNavigationBlocked({ ...layout, chairA: chair });
     const settled = first.map((resident) => ({ ...resident, from: null }));
     const moved = advanceHousingResidents(settled, updated, new Set());
     expect(moved.every(({ cell }) => !updated.has(cell))).toBe(true);

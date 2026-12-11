@@ -6,8 +6,8 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { useCollectionPreference } from "../hooks/useCollectionPreference";
 import {
-  canPlaceFurniture, FURNITURE_IDS, furnitureOccupied, HOUSING_FURNITURE, housingDepth,
-  projectHousingCell, readHousingLayout, type HousingFurniture,
+  canPlaceFurniture, FURNITURE_IDS, HOUSING_FURNITURE, housingDepth, housingNavigationBlocked,
+  projectHousingCell, readHousingLayout, saveHousingLayout, type HousingFurniture,
 } from "../mochiHousingGrid";
 import { advanceHousingResidents, HOUSING_MOVE_MS, residentOccupied, spawnHousingResidents, type HousingResident } from "../mochiHousingMovement";
 import type { MochiCardResponse } from "../types";
@@ -78,7 +78,7 @@ function RoomMochi({ card, resident, index, still, editing, greeted, onGreeting 
       initial={false}
       animate={projectHousingCell(resident.cell)}
       transition={{ duration: still ? 0 : HOUSING_MOVE_MS / 1000, ease: TRAVEL_EASE }}
-      className="absolute aspect-square w-[22%] max-w-[6.5rem] -translate-x-1/2 -translate-y-[87%]"
+      className="absolute aspect-square w-[15.5%] max-w-[5rem] -translate-x-1/2 -translate-y-[87%]"
       style={{ zIndex: housingDepth(resident.cell) + 1 }}
     >
       <motion.div aria-hidden="true" className="absolute bottom-[9%] left-[21%] h-2 w-[58%] rounded-full bg-cocoa/15 blur-sm"
@@ -98,7 +98,7 @@ function RoomMochi({ card, resident, index, still, editing, greeted, onGreeting 
           animate={still ? REST_POSE : pose}
           transition={walking ? { duration: HOUSING_MOVE_MS / 1000, ease: "easeInOut" }
             : { duration: greeting && !still ? character.duration / 1000 : .2, ease: "easeInOut" }}>
-          <Image src={character.body} alt="" fill sizes="104px" draggable={false} className="select-none object-contain" />
+          <Image src={character.body} alt="" fill sizes="80px" draggable={false} className="select-none object-contain" />
         </motion.span>
         {greeting && !still && card.id === "ramen" && <RamenNoodles />}
       </motion.button>
@@ -128,7 +128,7 @@ function HousingFloor({ cards, still, visible, initialLayout, saveLayout }: {
 }) {
   const [layout, setLayout] = useState(() => readHousingLayout(initialLayout));
   const [selected, setSelected] = useState<HousingFurniture | null>(null);
-  const [residents, setResidents] = useState(() => spawnHousingResidents(cards.length, furnitureOccupied(layout)));
+  const [residents, setResidents] = useState(() => spawnHousingResidents(cards.length, housingNavigationBlocked(layout)));
   const [greeted, setGreeted] = useState<ReadonlySet<number>>(new Set());
   const occupied = residentOccupied(residents);
   const onGreeting = useCallback((index: number, speaking: boolean) => {
@@ -142,7 +142,7 @@ function HousingFloor({ cards, still, visible, initialLayout, saveLayout }: {
 
   useEffect(() => {
     if (still || selected || !visible) return;
-    const furniture = furnitureOccupied(layout);
+    const furniture = housingNavigationBlocked(layout);
     const timer = window.setInterval(() => {
       setResidents((current) => advanceHousingResidents(current, furniture, greeted));
     }, 1050);
@@ -161,13 +161,13 @@ function HousingFloor({ cards, still, visible, initialLayout, saveLayout }: {
     if (!selected || (cell !== null && !canPlaceFurniture(layout, selected, cell, occupied))) return;
     const next = { ...layout, [selected]: cell };
     setLayout(next);
-    saveLayout(JSON.stringify(next));
+    saveLayout(saveHousingLayout(next));
   }
 
   return (
     <>
       <div className="relative isolate aspect-square overflow-hidden rounded-mochi bg-butter-soft">
-        <Image src="/mochi/table/dining-room.webp" alt="" fill sizes="(max-width: 448px) 92vw, 424px"
+        <Image src="/mochi/table/dining-room-expanded.webp" alt="" fill sizes="(max-width: 576px) 96vw, 560px"
           className="pointer-events-none select-none object-fill" loading="eager" draggable={false} />
         <HousingFurnitureLayer layout={layout} selected={selected} occupied={occupied} place={updateFurniture} />
         {cards.map((card, index) => (
@@ -224,7 +224,7 @@ export function MochiHousing({ cards, still, onClose }: {
 
   return (
     <dialog ref={dialog} aria-labelledby={title} onClose={onClose}
-      className="fixed inset-0 m-auto w-11/12 max-w-md overflow-y-auto rounded-mochi-lg bg-cream p-3 text-cocoa shadow-mochi-lift backdrop:bg-cocoa/40">
+      className="fixed inset-0 m-auto w-[calc(100%-1rem)] max-w-xl overflow-y-auto rounded-mochi-lg bg-cream p-2 text-cocoa shadow-mochi-lift backdrop:bg-cocoa/40 sm:p-3">
       <div className="mb-2 flex items-center justify-between px-2">
         <h2 id={title} className="text-xl">나의 식탁</h2>
         <button type="button" onClick={() => dialog.current?.close()} aria-label="나의 식탁 방 닫기"

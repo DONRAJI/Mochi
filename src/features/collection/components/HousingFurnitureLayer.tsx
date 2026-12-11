@@ -2,7 +2,8 @@ import Image from "next/image";
 import { cn } from "@/lib/utils";
 import {
   canPlaceFurniture, footprint, FURNITURE_IDS, HOUSING_CELLS, HOUSING_CELL_HEIGHT, HOUSING_CELL_WIDTH,
-  HOUSING_FURNITURE, housingCoordinates, housingDepth, projectHousingCell, projectHousingPoint,
+  HOUSING_FURNITURE, HOUSING_GRID_LINE_ANGLE, HOUSING_GRID_LINE_WIDTH, HOUSING_GRID_SIZE,
+  housingCoordinates, housingDepth, projectHousingCell, projectHousingPoint,
   type HousingFurniture, type HousingLayout,
 } from "../mochiHousingGrid";
 
@@ -17,6 +18,15 @@ export function HousingFurnitureLayer({ layout, selected, occupied, place }: {
 
   return (
     <>
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+        {Array.from({ length: HOUSING_GRID_SIZE - 1 }, (_, offset) => offset + 1).flatMap((index) => [
+          { start: projectHousingPoint([0, index]), angle: HOUSING_GRID_LINE_ANGLE },
+          { start: projectHousingPoint([index, 0]), angle: 180 - HOUSING_GRID_LINE_ANGLE },
+        ]).map(({ start, angle }) => (
+          <span key={`${start.left}-${angle}`} className="absolute h-px origin-left bg-cocoa/15"
+            style={{ ...start, width: `${HOUSING_GRID_LINE_WIDTH}%`, transform: `rotate(${angle}deg)` }} />
+        ))}
+      </div>
       {FURNITURE_IDS.map((id) => {
         const cell = layout[id];
         if (cell === null) return null;
@@ -25,13 +35,13 @@ export function HousingFurnitureLayer({ layout, selected, occupied, place }: {
         const front = projectHousingPoint([column + item.size, row + item.size]);
         return (
           <div key={id} className="pointer-events-none absolute aspect-square -translate-x-1/2 -translate-y-[94%]"
-            style={{ ...front, width: `${item.width}%`, zIndex: housingDepth(cell) + (item.size - 1) * 4 }}>
+            style={{ ...front, width: `${item.width}%`, zIndex: housingDepth(cell) + (item.size * 2 - 2) * 4 }}>
             <Image src={item.image} alt="" fill sizes="96px" draggable={false} className="object-contain" />
           </div>
         );
       })}
       {selected && (
-        <div className="pointer-events-none absolute inset-0 z-[70]" aria-label="가구를 놓을 바닥 격자">
+        <div className="pointer-events-none absolute inset-0 z-[100]" aria-label="가구를 놓을 바닥 격자">
           {HOUSING_CELLS.map((cell) => {
             const [column, row] = housingCoordinates(cell);
             const available = canPlaceFurniture(layout, selected, cell, occupied);
