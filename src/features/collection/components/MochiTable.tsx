@@ -14,6 +14,7 @@ import type { MochiCardResponse } from "../types";
 
 import { hasTablePerformance, TABLE_PERFORMANCES, type TablePerformer } from "../tablePerformances";
 import { TablePerformance } from "./TablePerformance";
+import { MochiHousing } from "./MochiHousing";
 
 export function MochiTable({ cards }: { cards: MochiCardResponse[] }) {
   const { value, save, ready } = useCollectionPreference("table");
@@ -22,6 +23,7 @@ export function MochiTable({ cards }: { cards: MochiCardResponse[] }) {
   const byId = new Map(owned.map((card) => [card.id, card]));
   const seats = readTable(value, new Set(byId.keys()));
   const [editing, setEditing] = useState(false);
+  const [roomOpen, setRoomOpen] = useState(false);
   const [seat, setSeat] = useState<number | null>(null);
   const [performance, setPerformance] = useState<TablePerformer | null>(null);
   const stopPerformance = useCallback(() => setPerformance(null), []);
@@ -29,6 +31,10 @@ export function MochiTable({ cards }: { cards: MochiCardResponse[] }) {
   const seatedCount = seats.filter(Boolean).length;
   const selectedCount = draft?.filter(Boolean).length ?? 0;
   const performer = performance ? byId.get(performance) : undefined;
+  const roomCards = seats.flatMap((id) => {
+    const card = id ? byId.get(id) : undefined;
+    return card ? [card] : [];
+  });
   const widgetSnapshot = JSON.stringify(seats.map((id) => id ? byId.get(id)?.imageUrl ?? null : null));
 
   useEffect(() => {
@@ -117,7 +123,14 @@ export function MochiTable({ cards }: { cards: MochiCardResponse[] }) {
           </div>
           {seatedCount > 0 && (
             <div className="flex items-center justify-between gap-2">
-              <p className="text-sm text-cocoa-soft">{editing ? "바꾸고 싶은 자리를 눌러요." : `모찌 ${seatedCount}장`}</p>
+              {editing ? <p className="text-sm text-cocoa-soft">바꾸고 싶은 자리를 눌러요.</p> : (
+                <Button variant="soft" className="px-3 py-1.5 text-sm" onClick={() => {
+                  stopPerformance();
+                  setRoomOpen(true);
+                }}>
+                  모찌 방에 들어가기
+                </Button>
+              )}
               <button type="button" className="rounded-mochi-sm px-2 py-1 text-sm text-cocoa underline"
                 onClick={() => {
                   setPerformance(null);
@@ -129,6 +142,8 @@ export function MochiTable({ cards }: { cards: MochiCardResponse[] }) {
           )}
         </>
       )}
+
+      {roomOpen && <MochiHousing cards={roomCards} still={!!reduceMotion} onClose={() => setRoomOpen(false)} />}
 
       <Sheet open={seat !== null} onClose={() => setSeat(null)} title="식탁에 앉을 모찌 고르기">
         <div className="grid grid-cols-3 gap-2">
