@@ -8,8 +8,6 @@ import { RecordSeedProgress } from "./RecordSeedProgress";
 import { useSetMealFeeling } from "../hooks/useRecord";
 import { MEAL_FEELINGS, MEAL_FEELING_LABEL, type MealFeeling } from "../types";
 
-const FEELING_EMOJI: Record<MealFeeling, string> = { full: "😋", okay: "🙂", light: "🫧" };
-
 export function MealRecordNotice() {
   const notice = useMochiStore((state) => state.recordNotice);
   const dismiss = useMochiStore((state) => state.dismissRecordNotice);
@@ -71,7 +69,7 @@ export function MealRecordNotice() {
                 on ? "bg-mint text-cocoa" : "bg-cream-100 text-cocoa-soft",
               )}
             >
-              {FEELING_EMOJI[feeling]} {MEAL_FEELING_LABEL[feeling]}
+              {MEAL_FEELING_LABEL[feeling]}
             </button>
           );
         })}
