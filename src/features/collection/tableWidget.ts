@@ -6,7 +6,8 @@ import { ROOM_BACKGROUND, ROOM_GRID_LINES, roomFurnitureSprites, roomResidentSpr
 
 export const TABLE_WIDGET_URL = "mochi://table";
 export const ROOM_WIDGET_QUERY = "room";
-const SHEET_SIZE = 320;
+const SCENE_SIZE = 768;
+const WIDGET_SIZE = 640;
 let snapshotVersion = 0;
 
 function widget() {
@@ -26,10 +27,43 @@ async function decodeImage(src: string) {
 }
 
 function pixel(percent: string | number) {
-  return (typeof percent === "string" ? Number.parseFloat(percent) : percent) * SHEET_SIZE / 100;
+  return (typeof percent === "string" ? Number.parseFloat(percent) : percent) * SCENE_SIZE / 100;
 }
 
-function png(canvas: HTMLCanvasElement) {
+function artworkBounds({ data, width, height }: ImageData) {
+  let left = width, top = height, right = -1, bottom = -1;
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      // Very faint pixels around the room should not keep the transparent borders.
+      if (data[(y * width + x) * 4 + 3] < 16) continue;
+      left = Math.min(left, x);
+      right = Math.max(right, x);
+      top = Math.min(top, y);
+      bottom = Math.max(bottom, y);
+    }
+  }
+  if (right < left || bottom < top) return null;
+
+  const padding = Math.ceil(Math.max(right - left, bottom - top) * .012);
+  left = Math.max(0, left - padding);
+  top = Math.max(0, top - padding);
+  right = Math.min(width, right + 1 + padding);
+  bottom = Math.min(height, bottom + 1 + padding);
+  return { left, top, width: right - left, height: bottom - top };
+}
+
+function picture(source: HTMLCanvasElement, bounds: NonNullable<ReturnType<typeof artworkBounds>>, width: number, height: number) {
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return null;
+  const scale = Math.min(width / bounds.width, height / bounds.height);
+  const artworkWidth = bounds.width * scale;
+  const artworkHeight = bounds.height * scale;
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(source, bounds.left, bounds.top, bounds.width, bounds.height,
+    (width - artworkWidth) / 2, (height - artworkHeight) / 2, artworkWidth, artworkHeight);
   return canvas.toDataURL("image/png").split(",")[1];
 }
 
@@ -49,11 +83,13 @@ export async function syncTableWidget(ids: RoomCharacterId[], layout: HousingLay
   if (!current()) return;
 
   const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = SHEET_SIZE;
+  canvas.width = canvas.height = SCENE_SIZE;
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
-  ctx.drawImage(images.get(ROOM_BACKGROUND)!, 0, 0, SHEET_SIZE, SHEET_SIZE);
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(images.get(ROOM_BACKGROUND)!, 0, 0, SCENE_SIZE, SCENE_SIZE);
   ctx.strokeStyle = "rgba(107,91,83,.15)";
+  ctx.lineWidth = SCENE_SIZE / 320;
   ctx.beginPath();
   for (const { start, end } of ROOM_GRID_LINES) {
     ctx.moveTo(pixel(start.left), pixel(start.top));
@@ -74,17 +110,24 @@ export async function syncTableWidget(ids: RoomCharacterId[], layout: HousingLay
     ctx.drawImage(images.get(sprite.image)!, x - width / 2, y - width * sprite.baseline, width, width);
   }
 
-  try {
-    await target.update({ png: png(canvas) });
-  } catch {
+  const bounds = artworkBounds(ctx.getImageData(0, 0, SCENE_SIZE, SCENE_SIZE));
+  if (!bounds) return;
+  const scale = WIDGET_SIZE / Math.max(bounds.width, bounds.height);
+  const sizes = [
+    [Math.round(bounds.width * scale), Math.round(bounds.height * scale)],
+    [320, 320],
+    [320, 184],
+  ];
+  // Shipped Android versions may accept only one of the legacy canvas sizes.
+  for (const [width, height] of sizes) {
     if (!current()) return;
-    // 이전 앱 셸은 기존 위젯 크기만 받는다.
-    const previous = document.createElement("canvas");
-    previous.width = SHEET_SIZE;
-    previous.height = 184;
-    const previousCtx = previous.getContext("2d");
-    if (!previousCtx) return;
-    previousCtx.drawImage(canvas, (SHEET_SIZE - previous.height) / 2, 0, previous.height, previous.height);
-    await target.update({ png: png(previous) });
+    const png = picture(canvas, bounds, width, height);
+    if (!png) return;
+    try {
+      await target.update({ png });
+      return;
+    } catch (error) {
+      if (height === 184) throw error;
+    }
   }
 }

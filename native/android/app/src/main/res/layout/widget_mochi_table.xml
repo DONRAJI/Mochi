@@ -5,15 +5,8 @@
     android:layout_height="match_parent"
     android:background="@drawable/mochi_table_widget_background"
     android:orientation="vertical"
-    android:gravity="center_horizontal"
-    android:padding="10dp">
-    <TextView
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:text="@string/mochi_table_widget_title"
-        android:textColor="#6B5B53"
-        android:textSize="14sp"
-        android:textStyle="bold" />
+    android:gravity="center"
+    android:padding="4dp">
     <ImageView
         android:id="@+id/mochi_table_picture"
         android:layout_width="match_parent"
