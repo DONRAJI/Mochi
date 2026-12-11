@@ -15,7 +15,7 @@ import { housingGreetingFacing, housingTurnSeconds } from "../mochiHousingFacing
 import type { MochiCardResponse } from "../types";
 import { HousingFacingSprite } from "./HousingFacingSprite";
 import { HousingFurnitureLayer } from "./HousingFurnitureLayer";
-import { HousingCharacterAction, useHousingActionReady } from "./HousingCharacterAction";
+import { hasHousingAction, HousingCharacterAction, replacesHousingBody, useHousingActionReady } from "./HousingCharacterAction";
 
 const TRAVEL_EASE = [0.37, 0, 0.28, 1] as const;
 
@@ -61,8 +61,9 @@ function RoomMochi({ card, resident, index, still, editing, greeted, onGreeting 
   const movementDelay = walking ? turnSeconds : 0;
   const moveSeconds = HOUSING_MOVE_MS / 1000 - movementDelay;
   const facesRight = facing < 180;
-  const actionId = !still && (id === "apple" || id === "hot-cocoa") ? id : null;
+  const actionId = !still && hasHousingAction(id) ? id : null;
   const actionReady = useHousingActionReady(actionId);
+  const replaceBody = greeting && actionReady && replacesHousingBody(actionId);
   const actionDuration = character.duration / 1000 - turnSeconds - .08;
 
   useEffect(() => {
@@ -73,7 +74,7 @@ function RoomMochi({ card, resident, index, still, editing, greeted, onGreeting 
 
   const pose = walking
     ? (gliding ? BOWL_GLIDE : SOFT_HOP)
-    : greeting && !actionReady ? { ...REST_POSE, rotate: gliding ? [0, -2, 3, 0] : [0, -6, 3, 0] }
+    : greeting && !replaceBody ? { ...REST_POSE, rotate: gliding ? [0, -2, 3, 0] : [0, -6, 3, 0] }
       : REST_POSE;
 
   return (
@@ -100,8 +101,8 @@ function RoomMochi({ card, resident, index, still, editing, greeted, onGreeting 
           transition={walking ? { delay: movementDelay, duration: moveSeconds, ease: "easeInOut" }
             : { delay: greeting ? turnSeconds : 0, duration: greeting && !still ? character.duration / 1000 - turnSeconds : .2, ease: "easeInOut" }}>
           <motion.span className="absolute inset-0"
-            animate={greeting && actionReady ? { opacity: [1, 0, 0, 1] } : { opacity: 1 }}
-            transition={greeting && actionReady
+            animate={replaceBody ? { opacity: [1, 0, 0, 1] } : { opacity: 1 }}
+            transition={replaceBody
               ? { delay: turnSeconds, duration: actionDuration, times: [0, .13, .86, 1], ease: "linear" }
               : { duration: 0 }}>
             <HousingFacingSprite images={character.images} facing={facing} seconds={turnSeconds} still={still} />

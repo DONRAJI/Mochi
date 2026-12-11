@@ -5,6 +5,7 @@ import { motion } from "framer-motion";
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
 import { ROOM_CHARACTERS } from "../mochiHousingCharacters";
+import { hasRoomPropAction, roomPropAnimation, roomPropImage, type RoomPropActionId } from "../mochiHousingPropActions";
 
 const APPLE_CATCH = "/mochi/table/room-apple-catch.webp";
 const APPLE_FRUIT = "/mochi/table/room-apple-fruit.webp";
@@ -12,14 +13,24 @@ const COCOA_FRONT = ROOM_CHARACTERS["hot-cocoa"].images.front;
 const COCOA_SPLASH = "/mochi/table/room-hot-cocoa-splash.webp";
 const imageClass = "select-none object-contain";
 
-type ActionId = "apple" | "hot-cocoa";
+type BodyActionId = "apple" | "hot-cocoa";
+type ActionId = BodyActionId | RoomPropActionId;
+
+export function replacesHousingBody(id: string | null): id is BodyActionId {
+  return id === "apple" || id === "hot-cocoa";
+}
+
+export function hasHousingAction(id: string): id is ActionId {
+  return replacesHousingBody(id) || hasRoomPropAction(id);
+}
 
 export function useHousingActionReady(id: ActionId | null) {
   const [ready, setReady] = useState<ActionId | null>(null);
   useEffect(() => {
     if (!id) return;
     let cancelled = false;
-    const sources = id === "apple" ? [APPLE_CATCH, APPLE_FRUIT] : [COCOA_FRONT, COCOA_SPLASH];
+    const sources = hasRoomPropAction(id) ? [roomPropImage(id)]
+      : id === "apple" ? [APPLE_CATCH, APPLE_FRUIT] : [COCOA_FRONT, COCOA_SPLASH];
     const loading = sources.map((src) => {
       const image = new window.Image();
       image.src = src;
@@ -82,8 +93,20 @@ export function HousingCharacterAction({ id, mirrored, delay, duration }: Action
   id: ActionId;
   mirrored: boolean;
 }) {
+  const directionClass = cn("pointer-events-none absolute inset-0", mirrored && "-scale-x-100");
+  if (hasRoomPropAction(id)) {
+    const { position, times, keyframes } = roomPropAnimation(id);
+    return (
+      <span aria-hidden="true" className={directionClass}>
+        <motion.span className="absolute aspect-square" style={position}
+          initial={{ opacity: 0 }} animate={keyframes} transition={{ delay, duration, times, ease: "easeInOut" }}>
+          <Image src={roomPropImage(id)} alt="" fill unoptimized draggable={false} className={imageClass} />
+        </motion.span>
+      </span>
+    );
+  }
   return (
-    <motion.span aria-hidden="true" className={cn("pointer-events-none absolute inset-0", mirrored && "-scale-x-100")}
+    <motion.span aria-hidden="true" className={directionClass}
       initial={{ opacity: 0 }} animate={{ opacity: [0, 1, 1, 0] }}
       transition={{ delay, duration, times: [0, .13, .86, 1], ease: "linear" }}>
       {id === "apple" ? <AppleToss delay={delay} duration={duration} /> : <CocoaDip delay={delay} duration={duration} />}
