@@ -33,6 +33,12 @@ CARDS = {
 # 작거나 크면 여기에 한 줄 추가하는 게 휴리스틱을 건드리는 것보다 안전하다.
 SCALE_FIX = {"tofu": 339 / 320}
 
+# 완성 요리 카드는 그릇과 토핑을 포함한 전체 실루엣을 에픽 카드 기준으로 맞춘다.
+LEGENDARY_CARDS = {"bibimbap", "ramen", "bento", "dessert"}
+LEGENDARY_CARD_WIDTH = 410
+LEGENDARY_CARD_MAX_HEIGHT = 400
+LEGENDARY_CARD_BASELINE = 487
+
 CANVAS = 512       # 정사각 캔버스
 TARGET_BODY = 340  # 모찌 몸통 목표 너비(px) — 이 값이 화면상 모찌 크기를 통일
 MARGIN = 12        # 바닥 여백
@@ -62,6 +68,14 @@ def body_bounds(mask: Image.Image) -> tuple[int, int]:
     return bb[0], bb[2]
 
 
+def frame_legendary(im: Image.Image) -> Image.Image:
+    scale = min(LEGENDARY_CARD_WIDTH / im.width, LEGENDARY_CARD_MAX_HEIGHT / im.height)
+    sprite = im.resize((round(im.width * scale), round(im.height * scale)), Image.LANCZOS)
+    canvas = Image.new("RGBA", (CANVAS, CANVAS))
+    canvas.alpha_composite(sprite, ((CANVAS - sprite.width) // 2, LEGENDARY_CARD_BASELINE - sprite.height))
+    return canvas
+
+
 def main() -> None:
     os.makedirs(OUT, exist_ok=True)
     for cid, fn in CARDS.items():
@@ -71,6 +85,11 @@ def main() -> None:
             continue
         im = Image.open(p).convert("RGBA")
         im = im.crop(alpha_mask(im).getbbox())  # 옅은 그림자 제외하고 여백 제거
+
+        if cid in LEGENDARY_CARDS:
+            frame_legendary(im).save(os.path.join(OUT, cid + ".webp"), "WEBP", quality=88, method=4)
+            print(f"  {cid} <- {fn}")
+            continue
 
         bx0, bx1 = body_bounds(alpha_mask(im))
         scale = TARGET_BODY / max(1, bx1 - bx0) * SCALE_FIX.get(cid, 1.0)
