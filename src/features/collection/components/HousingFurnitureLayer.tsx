@@ -1,7 +1,7 @@
 import Image from "next/image";
 import { cn } from "@/lib/utils";
 import {
-  canPlaceFurniture, footprint, FURNITURE_IDS, HOUSING_CELLS, HOUSING_CELL_HEIGHT, HOUSING_CELL_WIDTH,
+  canPlaceFurniture, footprint, FURNITURE_BASELINE, FURNITURE_IDS, furnitureFront, HOUSING_CELLS, HOUSING_CELL_HEIGHT, HOUSING_CELL_WIDTH,
   HOUSING_FURNITURE, HOUSING_GRID_LINE_ANGLE, HOUSING_GRID_LINE_WIDTH, HOUSING_GRID_SIZE,
   housingCoordinates, housingDepth, projectHousingCell, projectHousingPoint,
   type HousingFurniture, type HousingLayout,
@@ -31,11 +31,11 @@ export function HousingFurnitureLayer({ layout, selected, occupied, place }: {
         const cell = layout[id];
         if (cell === null) return null;
         const item = HOUSING_FURNITURE[id];
-        const [column, row] = housingCoordinates(cell);
-        const front = projectHousingPoint([column + item.size, row + item.size]);
+        const front = projectHousingPoint(furnitureFront(id, cell));
         return (
-          <div key={id} className="pointer-events-none absolute aspect-square -translate-x-1/2 -translate-y-[94%]"
-            style={{ ...front, width: `${item.width}%`, zIndex: housingDepth(cell) + (item.size * 2 - 2) * 4 }}>
+          <div key={id} className="pointer-events-none absolute aspect-square"
+            style={{ ...front, width: `${item.width}%`, transform: `translate(-50%, ${-FURNITURE_BASELINE * 100}%)`,
+              zIndex: housingDepth(cell) + (item.size * 2 - 2) * 4 }}>
             <Image src={item.image} alt="" fill sizes="96px" draggable={false} className="object-contain" />
           </div>
         );

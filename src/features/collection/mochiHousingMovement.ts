@@ -1,4 +1,5 @@
-import { housingCell, housingCoordinates, housingPath, nearestHousingCell } from "./mochiHousingGrid";
+import { housingCell, housingPath, nearestHousingCell } from "./mochiHousingGrid";
+import { HOUSING_FRONT, housingFacingBetween, type HousingFacing } from "./mochiHousingFacing";
 
 export const HOUSING_MOVE_MS = 780;
 
@@ -13,7 +14,8 @@ export interface HousingResident {
   from: number | null;
   target: number;
   rest: boolean;
-  facingRight: boolean;
+  facing: HousingFacing;
+  previousFacing: HousingFacing;
 }
 
 export function spawnHousingResidents(count: number, furniture: ReadonlySet<number>): HousingResident[] {
@@ -21,7 +23,7 @@ export function spawnHousingResidents(count: number, furniture: ReadonlySet<numb
   return SPAWNS.slice(0, count).map((spawn, index) => {
     const cell = nearestHousingCell(spawn, blocked);
     blocked.add(cell);
-    return { cell, from: null, target: index, rest: false, facingRight: false };
+    return { cell, from: null, target: index, rest: false, facing: HOUSING_FRONT, previousFacing: HOUSING_FRONT };
   });
 }
 
@@ -41,12 +43,11 @@ export function advanceHousingResidents(residents: HousingResident[], furniture:
       const [step] = housingPath(resident.cell, goal, reserved);
       if (step === undefined) continue;
       reserved.add(step);
-      const [oldX, oldY] = housingCoordinates(resident.cell);
-      const [newX, newY] = housingCoordinates(step);
       return {
         cell: step,
         from: resident.cell,
-        facingRight: newX - newY > oldX - oldY,
+        facing: housingFacingBetween(resident.cell, step),
+        previousFacing: resident.facing,
         target: step === goal ? (target + 1) % DESTINATIONS.length : target,
         rest: step === goal,
       };

@@ -1,7 +1,9 @@
 import { isNativeApp, nativePlatform, nativePlugins } from "@/features/notify/native";
-import { hasTablePerformance, TABLE_PERFORMANCES } from "./tablePerformances";
-
 export const TABLE_WIDGET_URL = "mochi://table";
+const WIDGET_POSTERS = new Map([
+  ["ramen", "/mochi/table/ramen-cheek.webp"],
+  ["hotteok", "/mochi/table/hotteok-honey.webp"],
+]);
 let snapshotVersion = 0;
 
 function widget() {
@@ -24,11 +26,8 @@ async function widgetSeatImage(url: string | null) {
   if (!url) return null;
   const match = /^\/mochi-cards\/([a-z0-9-]+)\.webp$/.exec(url);
   if (!match) return null;
-  const id = match[1];
-  const scene = hasTablePerformance(id) ? TABLE_PERFORMANCES[id] : null;
-  return scene && "poster" in scene
-    ? decodeImage(scene.poster).catch(() => decodeImage(url))
-    : decodeImage(url);
+  const poster = WIDGET_POSTERS.get(match[1]);
+  return poster ? decodeImage(poster).catch(() => decodeImage(url)) : decodeImage(url);
 }
 
 /** 안드로이드 홈 화면에는 선택한 모찌 그림만 공유한다. */

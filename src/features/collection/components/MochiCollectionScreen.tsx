@@ -15,7 +15,7 @@ import { MochiRewardShelf } from "./MochiRewardShelf";
 import { ShareButton } from "./ShareButton";
 import { CardWishPreview } from "./CardWishPreview";
 import { CardSilhouette } from "./CardSilhouette";
-import { MochiTable } from "./MochiTable";
+import { MochiRoomEntry } from "./MochiRoomEntry";
 import { useMochiCollection, useDrawCard } from "../hooks/useCollection";
 import { RARITY_TINT } from "../rarityTint";
 import { FetchError } from "@/lib/fetcher";
@@ -113,7 +113,7 @@ export function MochiCollectionScreen() {
             </Card>
           )}
 
-          <MochiTable cards={[...cards, ...seasonalCards]} />
+          <MochiRoomEntry cards={[...cards, ...seasonalCards]} />
           <CompleteGauge have={acquired} total={total} />
 
           <div className="grid grid-cols-3 gap-3">
